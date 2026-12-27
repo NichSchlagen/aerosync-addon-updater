@@ -1,0 +1,5 @@
+# LF in the repository and on disk, on every system, so a contributor on Windows cannot
+# commit CRLF and rewrite every line of a file.
+* text=auto eol=lf
+
+*.woff2 binary
