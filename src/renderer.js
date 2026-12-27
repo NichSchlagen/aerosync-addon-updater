@@ -61,12 +61,20 @@ const state = {
 const el = {
   profileList: document.getElementById('profileList'),
   selectedProfileName: document.getElementById('selectedProfileName'),
+  selectedProfileDir: document.getElementById('selectedProfileDir'),
   languageSelect: document.getElementById('languageSelect'),
-  appVersionChip: document.getElementById('appVersionChip'),
+  appVersion: document.getElementById('appVersion'),
+  tabs: document.getElementById('tabs'),
+  panelUpdate: document.getElementById('panelUpdate'),
+  panelSettings: document.getElementById('panelSettings'),
+  startView: document.getElementById('startView'),
+  planView: document.getElementById('planView'),
 
   profileName: document.getElementById('profileName'),
   host: document.getElementById('host'),
   productDir: document.getElementById('productDir'),
+  productDirHint: document.getElementById('productDirHint'),
+  credentialsHint: document.getElementById('credentialsHint'),
   login: document.getElementById('login'),
   licenseKey: document.getElementById('licenseKey'),
   password: document.getElementById('password'),
@@ -106,9 +114,9 @@ const el = {
   btnPause: document.getElementById('btnPause'),
   btnCancel: document.getElementById('btnCancel'),
   btnClearLog: document.getElementById('btnClearLog'),
+  btnExportDiagnostics: document.getElementById('btnExportDiagnostics'),
 
   runStatus: document.getElementById('runStatus'),
-  summaryGrid: document.getElementById('summaryGrid'),
   sumSnapshotCard: document.getElementById('sumSnapshotCard'),
   sumSnapshot: document.getElementById('sumSnapshot'),
   sumFiles: document.getElementById('sumFiles'),
@@ -116,20 +124,15 @@ const el = {
   sumDisk: document.getElementById('sumDisk'),
   sumWarnings: document.getElementById('sumWarnings'),
   optionalPackagesPanel: document.getElementById('optionalPackagesPanel'),
-  optionalPackageCount: document.getElementById('optionalPackageCount'),
-  optionalPackagesEmpty: document.getElementById('optionalPackagesEmpty'),
   optionalPackagesList: document.getElementById('optionalPackagesList'),
-  actionCount: document.getElementById('actionCount'),
   planSearch: document.getElementById('planSearch'),
   planActionFilter: document.getElementById('planActionFilter'),
   planPageSize: document.getElementById('planPageSize'),
   btnPlanPrev: document.getElementById('btnPlanPrev'),
   btnPlanNext: document.getElementById('btnPlanNext'),
   planPageInfo: document.getElementById('planPageInfo'),
-  progressLabel: document.getElementById('progressLabel'),
-  progressPercent: document.getElementById('progressPercent'),
   progressMeta: document.getElementById('progressMeta'),
-  progressFile: document.getElementById('progressFile'),
+  progressBar: document.getElementById('progressBar'),
   progressFill: document.getElementById('progressFill'),
 
   actionsTableBody: document.getElementById('actionsTableBody'),
@@ -746,7 +749,6 @@ async function loadAndApplyLanguage(code, options = {}) {
   safeSetStoredLanguage(state.i18n.locale);
 
   applyI18nToDom();
-  syncFreshModeUi();
   syncActionButtons();
   renderProfiles();
   renderActions(state.currentPlan?.actions || []);
@@ -763,6 +765,7 @@ async function loadAndApplyLanguage(code, options = {}) {
     resetSummary();
   }
 
+  syncProviderFields();
   if (!state.installRunning) {
     resetProgressUi();
   }
@@ -788,7 +791,11 @@ function timeStamp() {
 }
 
 function log(message) {
-  el.logBox.textContent += `[${timeStamp()}] ${message}\n`;
+  const line = document.createElement('p');
+  const time = document.createElement('time');
+  time.textContent = timeStamp();
+  line.append(time, ` ${message}\n`);
+  el.logBox.append(line);
   el.logBox.scrollTop = el.logBox.scrollHeight;
 }
 
@@ -797,15 +804,12 @@ function setStatus(text) {
 }
 
 function setAppVersion(version) {
-  el.appVersionChip.textContent = formatVersionLabel(version);
+  el.appVersion.textContent = formatVersionLabel(version);
 }
 
 function resetProgressUi() {
   resetInstallTelemetry();
-  el.progressLabel.textContent = t('progress.ready');
-  el.progressPercent.textContent = '0%';
   el.progressMeta.textContent = t('progress.meta', { index: 0, total: 0 });
-  el.progressFile.textContent = '-';
   el.progressFill.style.width = '0%';
 }
 
@@ -820,11 +824,10 @@ function updateProgressUi(progress) {
     : total > 0
       ? Math.max(0, Math.min(100, Math.round((index / total) * 100)))
       : 0;
-  const message = String(progress.message || '').trim();
   const telemetry = buildProgressTelemetry(progress, hasByteProgress);
 
   el.progressFill.style.width = `${percent}%`;
-  el.progressPercent.textContent = `${percent}%`;
+  el.progressBar.setAttribute('aria-valuenow', percent);
   const baseMeta = hasByteProgress
     ? t('progress.metaBytes', { downloaded: formatBytes(bytesDownloaded), total: formatBytes(bytesTotal) })
     : t('progress.meta', { index, total });
@@ -838,19 +841,8 @@ function updateProgressUi(progress) {
   if (telemetry.eta) {
     metaParts.push(t('progress.eta', { value: telemetry.eta }));
   }
-  el.progressMeta.textContent = metaParts.length > 0
-    ? `${baseMeta} • ${metaParts.join(' • ')}`
-    : baseMeta;
-  if (/^DOWNLOAD\b/i.test(message)) {
-    el.progressLabel.textContent = t('progress.downloadingPackage');
-  } else if (/^VERIFY\b/i.test(message)) {
-    el.progressLabel.textContent = t('progress.verifyingPackage');
-  } else {
-    el.progressLabel.textContent = progress.type === 'delete'
-      ? t('progress.deletingFiles')
-      : t('progress.installingFiles');
-  }
-  el.progressFile.textContent = progress.path || message || '-';
+  el.progressMeta.textContent = [baseMeta, ...metaParts].join(', ');
+  return percent;
 }
 
 function syncNativeMenuState() {
@@ -875,18 +867,22 @@ function syncNativeMenuState() {
   });
 }
 
+function isBusy() {
+  return state.installRunning || state.checkRunning || state.rollbackRunning;
+}
+
 function syncActionButtons() {
-  const lockProfileUi = state.installRunning || state.checkRunning || state.rollbackRunning;
+  const lockProfileUi = isBusy();
   const hasPlanActions = Boolean(state.currentPlan && state.currentPlan.actions && state.currentPlan.actions.length > 0);
   const hasSelectedProfile = Boolean(getSelectedProfile());
-  el.btnCheck.disabled = state.checkRunning || state.installRunning || state.rollbackRunning;
-  el.btnInstall.disabled = state.checkRunning || state.installRunning || state.rollbackRunning || !hasPlanActions;
+  el.btnCheck.disabled = lockProfileUi;
+  el.btnInstall.disabled = lockProfileUi || !hasPlanActions;
   if (el.btnRollback) {
-    el.btnRollback.disabled = state.checkRunning || state.installRunning || state.rollbackRunning || !hasSelectedProfile || !state.rollbackAvailable;
+    el.btnRollback.disabled = lockProfileUi || !hasSelectedProfile || !state.rollbackAvailable;
   }
   el.btnPause.disabled = !state.installRunning;
   el.btnCancel.disabled = !state.installRunning;
-  el.btnCheckAppUpdate.disabled = state.installRunning || state.checkRunning || state.rollbackRunning || state.appUpdateRunning;
+  el.btnCheckAppUpdate.disabled = lockProfileUi || state.appUpdateRunning;
   el.btnNewProfile.disabled = lockProfileUi;
   el.btnSaveProfile.disabled = lockProfileUi;
   el.btnDeleteProfile.disabled = lockProfileUi;
@@ -894,14 +890,64 @@ function syncActionButtons() {
   el.provider.disabled = lockProfileUi;
   el.languageSelect.disabled = lockProfileUi || state.i18n.languages.length === 0;
   el.btnPause.textContent = state.installPaused ? t('btn.resume') : t('btn.pause');
-  el.profileList.classList.toggle('blocked', lockProfileUi);
+  el.profileList.querySelectorAll('button').forEach((node) => {
+    node.disabled = lockProfileUi;
+  });
   el.optionalPackagesList
     .querySelectorAll('select[data-optional-package-id]')
     .forEach((node) => {
       node.disabled = lockProfileUi;
     });
 
+  syncLayout();
   syncNativeMenuState();
+}
+
+function getPhase() {
+  if (state.installRunning) {
+    return 'installing';
+  }
+  if (state.checkRunning) {
+    return 'checking';
+  }
+  return state.currentPlan?.actions?.length > 0 ? 'plan' : 'idle';
+}
+
+function syncLayout() {
+  const { tab } = document.body.dataset;
+  const phase = getPhase();
+  const showsPlan = viewModel.stageSize('update', phase) === 'small';
+
+  document.body.dataset.stage = viewModel.stageSize(tab, phase);
+  el.startView.hidden = showsPlan;
+  el.planView.hidden = !showsPlan;
+  el.progressBar.hidden = !state.installRunning;
+  el.progressMeta.hidden = !state.installRunning;
+}
+
+function showTab(tab) {
+  document.body.dataset.tab = tab;
+  for (const button of el.tabs.children) {
+    const isOpen = button.dataset.tab === tab;
+    button.setAttribute('aria-selected', String(isOpen));
+    button.tabIndex = isOpen ? 0 : -1;
+  }
+  // The log is not hidden here: a wide window shows it beside the other tabs.
+  el.panelUpdate.hidden = tab !== 'update';
+  el.panelSettings.hidden = tab !== 'settings';
+  syncLayout();
+}
+
+function onTabKeydown(event) {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!step) {
+    return;
+  }
+  const buttons = [...el.tabs.children];
+  const at = buttons.findIndex((button) => button.dataset.tab === document.body.dataset.tab);
+  const next = buttons.at((at + step) % buttons.length);
+  showTab(next.dataset.tab);
+  next.focus();
 }
 
 async function refreshRollbackInfo(profileId = '') {
@@ -922,35 +968,16 @@ async function refreshRollbackInfo(profileId = '') {
   syncActionButtons();
 }
 
-function syncFreshModeUi() {
-  const provider = normalizeProvider(el.provider.value, 'xupdater');
-  const isIniBuilds = provider === 'inibuilds';
-  const isFresh = Boolean(el.optFresh.checked);
-  const isRepair = Boolean(el.optRepair.checked);
-  const ignoreSince = isFresh || isRepair;
-
-  el.packageVersion.disabled = isIniBuilds || ignoreSince;
-  el.packageVersion.title = isFresh
-    ? t('tooltip.freshSince')
-    : isRepair
-      ? t('tooltip.repairSince')
-      : '';
-}
-
 function onToggleFreshMode() {
   if (el.optFresh.checked) {
     el.optRepair.checked = false;
   }
-
-  syncFreshModeUi();
 }
 
 function onToggleRepairMode() {
   if (el.optRepair.checked) {
     el.optFresh.checked = false;
   }
-
-  syncFreshModeUi();
 }
 
 function getSelectedProfile() {
@@ -1013,7 +1040,6 @@ function setWrapVisible(wrap, visible) {
   }
 
   wrap.hidden = !visible;
-  wrap.style.display = visible ? '' : 'none';
 }
 
 function truncateText(text, maxLen) {
@@ -1174,7 +1200,6 @@ function syncIniBuildsActivationKeyUi() {
   const isIniBuilds = provider === 'inibuilds';
   if (!isIniBuilds) {
     el.fieldIniBuildsActivationKeyWrap.hidden = true;
-    el.fieldIniBuildsActivationKeyWrap.style.display = 'none';
     el.inibuildsActivationKey.value = '';
     if (el.btnCopyIniBuildsActivationKey) {
       el.btnCopyIniBuildsActivationKey.disabled = true;
@@ -1189,7 +1214,6 @@ function syncIniBuildsActivationKeyUi() {
   el.inibuildsActivationKey.value = activationKey;
   // Always show the field for iniBuilds so users can see whether a key was loaded.
   el.fieldIniBuildsActivationKeyWrap.hidden = false;
-  el.fieldIniBuildsActivationKeyWrap.style.display = '';
   if (el.btnCopyIniBuildsActivationKey) {
     el.btnCopyIniBuildsActivationKey.disabled = !activationKey;
   }
@@ -1207,16 +1231,8 @@ function syncProviderFields(options = {}) {
   setWrapVisible(el.fieldPasswordWrap, isIniBuilds);
   setWrapVisible(el.fieldIniBuildsProductWrap, isIniBuilds);
   setWrapVisible(el.fieldSinceWrap, !isIniBuilds);
-  // Visibility handled by syncIniBuildsActivationKeyUi() to avoid display/hidden desync.
   if (el.sumSnapshotCard) {
     el.sumSnapshotCard.hidden = isIniBuilds;
-  }
-  if (el.summaryGrid) {
-    if (isIniBuilds) {
-      el.summaryGrid.dataset.columns = '4';
-    } else {
-      delete el.summaryGrid.dataset.columns;
-    }
   }
   if (el.optionalPackagesPanel) {
     el.optionalPackagesPanel.hidden = isIniBuilds;
@@ -1226,15 +1242,13 @@ function syncProviderFields(options = {}) {
 
   // Swap productDir placeholder based on provider.
   if (el.productDir) {
-    const phKey = isIniBuilds ? 'placeholder.productDir.inibuilds' : 'placeholder.productDir';
-    el.productDir.setAttribute('placeholder', t(phKey));
+    el.productDir.placeholder = t(isIniBuilds ? 'placeholder.productDir.inibuilds' : 'placeholder.productDir');
+    el.productDirHint.textContent = t(isIniBuilds ? 'hint.productDir.inibuilds' : 'hint.productDir');
+    el.credentialsHint.textContent = t(isIniBuilds ? 'hint.credentials.inibuilds' : 'hint.credentials');
   }
 
   el.licenseKey.disabled = isIniBuilds;
   el.password.disabled = !isIniBuilds;
-  if (isIniBuilds) {
-    el.packageVersion.disabled = true;
-  }
   if (el.inibuildsProductId) {
     el.inibuildsProductId.disabled = !isIniBuilds;
   }
@@ -1290,7 +1304,6 @@ function fillForm(profile) {
   el.provider.value = normalizeProvider(profile?.provider, 'xupdater');
   el.channel.value = String(profile?.channel || 'release');
   syncProviderFields();
-  syncFreshModeUi();
   // Show saved activation key immediately (before any check).
   syncIniBuildsActivationKeyUi();
 }
@@ -1301,21 +1314,16 @@ function resetSummary() {
   el.sumDownload.textContent = '-';
   el.sumDisk.textContent = '-';
   el.sumWarnings.textContent = '-';
-  el.actionCount.textContent = t('count.entries', { count: 0 });
 }
 
 function renderOptionalPackages(optionalPackages) {
   const packages = Array.isArray(optionalPackages) ? optionalPackages : [];
-  el.optionalPackageCount.textContent = t('count.entries', { count: packages.length });
-
   if (packages.length === 0) {
-    el.optionalPackagesEmpty.hidden = false;
-    el.optionalPackagesList.innerHTML = '';
+    el.optionalPackagesList.innerHTML = `<p>${escapeHtml(t('optional.none'))}</p>`;
     return;
   }
 
-  el.optionalPackagesEmpty.hidden = true;
-  const lockProfileUi = state.installRunning || state.checkRunning || state.rollbackRunning;
+  const lockProfileUi = isBusy();
 
   const rows = packages
     .map((item) => {
@@ -1341,19 +1349,14 @@ function renderOptionalPackages(optionalPackages) {
       const ignoreSelected = selectedAction === 'ignore' ? ' selected' : '';
 
       return `
-        <div class="optional-package-item">
-          <div class="optional-package-meta">
-            <div class="optional-package-name" title="${packageName}">${packageName}</div>
-            <div class="optional-package-hint">${escapeHtml(`${hint}${customChoice}`)}</div>
-          </div>
-          <label class="optional-package-choice">
-            <span>${escapeHtml(t('optional.choice'))}</span>
-            <select data-optional-package-id="${id}" data-optional-package-name="${packageName}"${lockProfileUi ? ' disabled' : ''}>
-              <option value="install"${installSelected}>${escapeHtml(t('optional.actionInstall'))}</option>
-              <option value="ignore"${ignoreSelected}>${escapeHtml(t('optional.actionIgnore'))}</option>
-            </select>
-          </label>
-        </div>
+        <label class="opt">
+          ${packageName}
+          <span>${escapeHtml(`${hint}${customChoice}`)}</span>
+          <select class="in" data-optional-package-id="${id}" data-optional-package-name="${packageName}"${lockProfileUi ? ' disabled' : ''}>
+            <option value="install"${installSelected}>${escapeHtml(t('optional.actionInstall'))}</option>
+            <option value="ignore"${ignoreSelected}>${escapeHtml(t('optional.actionIgnore'))}</option>
+          </select>
+        </label>
       `;
     })
     .join('');
@@ -1377,7 +1380,6 @@ function renderActions(actions) {
   if (totalCount === 0) {
     syncActionTableControls(0, 0, 1);
     el.actionsTableBody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(t('table.noUpdates'))}</td></tr>`;
-    el.actionCount.textContent = t('count.entries', { count: 0 });
     return;
   }
 
@@ -1385,7 +1387,6 @@ function renderActions(actions) {
     state.actionTable.page = 1;
     syncActionTableControls(totalCount, 0, 1);
     el.actionsTableBody.innerHTML = `<tr><td colspan="4" class="empty">${escapeHtml(t('table.noFilterMatch'))}</td></tr>`;
-    el.actionCount.textContent = t('count.entriesFiltered', { filtered: 0, total: totalCount });
     return;
   }
 
@@ -1398,8 +1399,8 @@ function renderActions(actions) {
   const rows = shown
     .map((item) => {
       const actionTag = item.type === 'delete'
-        ? `<span class="tag-delete">${escapeHtml(t('table.tagDelete'))}</span>`
-        : `<span class="tag-update">${escapeHtml(t('table.tagUpdate'))}</span>`;
+        ? `<td class="del">${escapeHtml(t('table.filterDelete'))}</td>`
+        : `<td>${escapeHtml(t('table.filterUpdate'))}</td>`;
       const compressedSize = Number(item.compressedSize || 0);
       const size = item.type === 'delete'
         ? '-'
@@ -1411,10 +1412,10 @@ function renderActions(actions) {
 
       return `
         <tr>
-          <td class="col-action">${actionTag}</td>
-          <td class="col-package" title="${packageName}">${packageName}</td>
-          <td class="col-file" title="${relativePath}">${relativePath}</td>
-          <td class="col-size">${size}</td>
+          <td title="${relativePath}">${relativePath}</td>
+          <td title="${packageName}">${packageName}</td>
+          ${actionTag}
+          <td>${size}</td>
         </tr>
       `;
     })
@@ -1422,53 +1423,49 @@ function renderActions(actions) {
 
   el.actionsTableBody.innerHTML = rows;
   syncActionTableControls(totalCount, filteredCount, totalPages);
-  el.actionCount.textContent = filteredCount === totalCount
-    ? t('count.entries', { count: totalCount })
-    : t('count.entriesFiltered', { filtered: filteredCount, total: totalCount });
 }
 
 function renderProfiles() {
+  const selected = getSelectedProfile();
+  el.selectedProfileName.textContent = selected?.name || t('profile.new');
+  el.selectedProfileName.title = el.selectedProfileName.textContent;
+  el.selectedProfileDir.textContent = selected?.productDir || '';
+  el.selectedProfileDir.title = el.selectedProfileDir.textContent;
   el.profileList.innerHTML = '';
 
   if (!state.profiles.length) {
     const li = document.createElement('li');
-    li.className = 'profile-item';
-    li.textContent = t('sidebar.noProfiles');
+    li.innerHTML = `<p>${escapeHtml(t('sidebar.noProfiles'))}</p>`;
     el.profileList.append(li);
     return;
   }
 
   for (const profile of state.profiles) {
     const li = document.createElement('li');
-    li.className = `profile-item ${profile.id === state.selectedProfileId ? 'active' : ''}`;
     li.innerHTML = `
-      <div class="name">${escapeHtml(profile.name)}</div>
-      <div class="meta">${escapeHtml(profile.productDir)}</div>
+      <button type="button" class="prof fill" aria-current="${profile.id === state.selectedProfileId}"${isBusy() ? ' disabled' : ''}>
+        <strong>${escapeHtml(profile.name)}</strong>
+        <span>${escapeHtml(t(profile.provider === 'inibuilds' ? 'provider.inibuilds' : 'provider.xupdater'))}</span>
+      </button>
     `;
-
-    li.addEventListener('click', () => {
-      if (state.installRunning || state.checkRunning || state.rollbackRunning) {
-        setStatus(t('status.profileSwitchBlocked'));
-        log(t('log.profileSwitchBlocked'));
-        return;
-      }
-
-      state.selectedProfileId = profile.id;
-      fillForm(profile);
-      el.selectedProfileName.textContent = profile.name;
-      renderProfiles();
-      state.currentPlan = null;
-      resetOptionalPackages();
-      resetSummary();
-      resetProgressUi();
-      renderActions([]);
-      syncActionButtons();
-      setStatus(t('status.profileLoaded'));
-      void refreshRollbackInfo(profile.id);
-    });
-
+    li.firstElementChild.addEventListener('click', () => onSelectProfile(profile));
     el.profileList.append(li);
   }
+}
+
+function onSelectProfile(profile) {
+  state.selectedProfileId = profile.id;
+  fillForm(profile);
+  renderProfiles();
+  state.currentPlan = null;
+  resetOptionalPackages();
+  resetSummary();
+  resetProgressUi();
+  renderActions([]);
+  syncActionButtons();
+  setStatus(t('status.profileLoaded'));
+  el.profileList.querySelector('[aria-current=true]').focus();
+  void refreshRollbackInfo(profile.id);
 }
 
 async function loadProfiles() {
@@ -1481,11 +1478,9 @@ async function loadProfiles() {
 
     const selected = getSelectedProfile();
     fillForm(selected);
-    el.selectedProfileName.textContent = selected?.name || t('profile.none');
   } else {
     state.selectedProfileId = null;
     fillForm(null);
-    el.selectedProfileName.textContent = t('profile.none');
   }
 
   resetOptionalPackages();
@@ -1515,7 +1510,6 @@ async function saveProfile() {
     el.password.value = transientCredentials.password;
     el.rememberAuth.checked = false;
   }
-  el.selectedProfileName.textContent = result.profile.name;
   log(t('log.profileSaved', { name: result.profile.name }));
   setStatus(t('status.profileSaved'));
   if (transientCredentials) {
@@ -1571,13 +1565,6 @@ function applyPlanToUi(planResult) {
   if (el.sumSnapshotCard) {
     el.sumSnapshotCard.hidden = isIniBuilds;
   }
-  if (el.summaryGrid) {
-    if (isIniBuilds) {
-      el.summaryGrid.dataset.columns = '4';
-    } else {
-      delete el.summaryGrid.dataset.columns;
-    }
-  }
   el.sumSnapshot.textContent = isIniBuilds ? '-' : `${sum.snapshotType} #${sum.snapshotNumber}`;
   el.sumFiles.textContent = t('summary.filesWithDelete', {
     fileCount: sum.fileCount,
@@ -1605,6 +1592,7 @@ async function onCheckUpdates() {
 
   try {
     state.checkRunning = true;
+    showTab('update');
     syncActionButtons();
     setStatus(t('status.checking'));
 
@@ -1653,8 +1641,6 @@ async function onCheckUpdates() {
 
     applyPlanToUi(planResult);
     resetProgressUi();
-    el.progressLabel.textContent = t('progress.readyToInstall');
-    el.progressMeta.textContent = t('progress.meta', { index: 0, total: planResult.actions.length || 0 });
     syncActionButtons();
 
     const provider = normalizeProvider(el.provider.value, 'xupdater');
@@ -1668,6 +1654,7 @@ async function onCheckUpdates() {
       && planResult.inibuildsProducts.length > 0
       && (!planResult.actions || planResult.actions.length === 0)
     ) {
+      showTab('settings');
       setStatus(t('status.selectIniBuildsProduct'));
       log(t('log.hintPrefix', { message: t('hint.inibuildsSelectProduct') }));
     }
@@ -1735,6 +1722,7 @@ async function onInstallUpdates() {
     resetInstallTelemetry();
     state.installRunning = true;
     state.installPaused = false;
+    showTab('update');
     syncActionButtons();
     setStatus(t('status.installing'));
     log(t('log.installStarted'));
@@ -1747,8 +1735,6 @@ async function onInstallUpdates() {
     dialogs.close();
 
     if (result && result.cancelled) {
-      el.progressLabel.textContent = t('progress.cancelled');
-      el.progressFile.textContent = t('progress.cancelledFile');
       setStatus(t('status.installCancelled'));
       log(t('log.installCancelled'));
       state.currentPlan = null;
@@ -1760,8 +1746,7 @@ async function onInstallUpdates() {
     updateProgressUi({
       index: result.total,
       total: result.total,
-      type: 'update',
-      path: t('progress.completed')
+      type: 'update'
     });
     setStatus(t('status.installCompleted'));
     log(t('log.installFinished', { updated: result.updated, deleted: result.deleted }));
@@ -1785,8 +1770,6 @@ async function onInstallUpdates() {
     dialogs.close();
     const msg = String(error && error.message ? error.message : error);
     if (/cancelled by user|abgebrochen/i.test(msg)) {
-      el.progressLabel.textContent = t('progress.cancelled');
-      el.progressFile.textContent = t('progress.cancelledFile');
       setStatus(t('status.installCancelled'));
       log(t('log.installCancelled'));
       state.currentPlan = null;
@@ -1813,15 +1796,11 @@ async function onTogglePauseInstall() {
     if (state.installPaused) {
       await window.aeroApi.resumeInstall();
       state.installPaused = false;
-      el.progressLabel.textContent = t('progress.installingFiles');
-      el.progressFile.textContent = t('progress.resumedFile');
       setStatus(t('status.installResumed'));
       log(t('log.installResumed'));
     } else {
       await window.aeroApi.pauseInstall();
       state.installPaused = true;
-      el.progressLabel.textContent = t('progress.pausing');
-      el.progressFile.textContent = t('progress.pausingFile');
       setStatus(t('status.installPausing'));
       log(t('log.pauseRequested'));
     }
@@ -1880,18 +1859,20 @@ function onCreateNewProfile() {
   fillForm(null);
   el.provider.value = 'xupdater';
   syncProviderFields({ forceHostDefault: true });
-  el.selectedProfileName.textContent = t('profile.new');
+  renderProfiles();
   resetSummary();
   resetProgressUi();
   renderActions([]);
   state.rollbackAvailable = false;
   syncActionButtons();
   setStatus(t('status.newProfile'));
+  showTab('settings');
+  el.profileName.focus();
 }
 
 async function onRollbackLastInstall() {
   const selected = getSelectedProfile();
-  if (!selected || state.installRunning || state.checkRunning || state.rollbackRunning) {
+  if (!selected || isBusy()) {
     return;
   }
 
@@ -1901,7 +1882,7 @@ async function onRollbackLastInstall() {
   }
 
   const yes = await ask('confirm.rollbackInstall', { name: selected.name }, 'btn.rollback', 'btn.keep');
-  if (!yes || state.installRunning || state.checkRunning || state.rollbackRunning) {
+  if (!yes || isBusy()) {
     return;
   }
 
@@ -1965,7 +1946,7 @@ async function onDeleteProfileClicked() {
   }
 
   const yes = await ask('confirm.deleteProfile', { name: selected.name }, 'btn.deleteProfile', 'btn.keep');
-  if (!yes || state.installRunning || state.checkRunning || state.rollbackRunning) {
+  if (!yes || isBusy()) {
     return;
   }
 
@@ -2105,7 +2086,6 @@ async function onImportProfilesFromMenu() {
 
     const selected = getSelectedProfile();
     fillForm(selected || null);
-    el.selectedProfileName.textContent = selected?.name || t('profile.none');
 
     state.currentPlan = null;
     resetOptionalPackages();
@@ -2223,8 +2203,6 @@ async function onCancelInstall() {
   try {
     await window.aeroApi.cancelInstall();
     state.installPaused = false;
-    el.progressLabel.textContent = t('progress.cancelling');
-    el.progressFile.textContent = t('progress.cancellingFile');
     syncActionButtons();
     setStatus(t('status.cancelRequested'));
     log(t('log.cancelRequested'));
@@ -2271,7 +2249,7 @@ async function onOptionalPackageSelectionChanged(event) {
     return;
   }
 
-  if (state.checkRunning || state.installRunning || state.rollbackRunning) {
+  if (isBusy()) {
     return;
   }
 
@@ -2388,6 +2366,15 @@ function wireEvents() {
   el.optFresh.addEventListener('change', onToggleFreshMode);
   el.optRepair.addEventListener('change', onToggleRepairMode);
   el.btnClearLog.addEventListener('click', onClearLog);
+  el.btnExportDiagnostics.addEventListener('click', () => {
+    void onExportDiagnosticsFromMenu();
+  });
+  el.tabs.addEventListener('click', (event) => {
+    if (event.target.dataset.tab) {
+      showTab(event.target.dataset.tab);
+    }
+  });
+  el.tabs.addEventListener('keydown', onTabKeydown);
   el.optionalPackagesList.addEventListener('change', (event) => {
     void onOptionalPackageSelectionChanged(event);
   });
@@ -2398,10 +2385,10 @@ function wireEvents() {
 
   let lastLoggedPercent = -1;
   window.aeroApi.onProgress((progress) => {
-    updateProgressUi(progress);
+    const percent = updateProgressUi(progress);
     const msg = `${progress.index}/${progress.total} ${progress.message}`;
     setStatus(t('status.progressLine', {
-      percent: el.progressPercent.textContent,
+      percent: `${percent}%`,
       message: msg
     }));
 
@@ -2411,7 +2398,7 @@ function wireEvents() {
     const bytesDownloaded = Number(progress.bytesDownloaded || 0);
     const hasByteProgress = bytesTotal > 0;
     if (hasByteProgress) {
-      const currentPercent = el.progressPercent.textContent;
+      const currentPercent = `${percent}%`;
       if (currentPercent !== lastLoggedPercent) {
         lastLoggedPercent = currentPercent;
         log(`${progress.message} — ${currentPercent} (${formatBytes(bytesDownloaded)} / ${formatBytes(bytesTotal)})`);
@@ -2443,7 +2430,7 @@ async function init() {
   resetSummary();
   resetProgressUi();
   syncProviderFields();
-  syncFreshModeUi();
+  showTab(state.profiles.length > 0 ? 'update' : 'settings');
   syncActionButtons();
   setStatus(t('status.ready'));
   log(t('log.startup'));

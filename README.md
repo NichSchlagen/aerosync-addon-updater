@@ -28,7 +28,7 @@ and lists every file that would be written or deleted. Nothing changes until you
 and the installation stops if one does not match. A repair run does the same for the files you
 already have and replaces the damaged ones.
 
-**A way back.** AeroSync copies the files an installation touches before it starts. *Rollback*
+**A way back.** AeroSync copies the files an installation touches before it starts. *Roll back*
 restores the state before the last one, for each profile.
 
 **Two services, one app.** X-Updater add-ons load only the files that changed. iniBuilds add-ons

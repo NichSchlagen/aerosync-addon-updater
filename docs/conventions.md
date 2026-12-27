@@ -107,8 +107,10 @@ main.js                 Main process: window, menu, IPC handlers, app update che
 preload.js              The bridge the page uses (window.aeroApi)
 src/index.html          The page
 src/renderer.js         Everything the page does: state, check, install, texts
+src/view-model.js       What the page shows, decided without the page
 src/dialogs.js          Questions and messages inside the window
 src/styles.css          How it looks
+src/fonts/              Barlow and Montserrat, with their licences
 lib/update-client.js    The X-Updater engine (D5)
 lib/inibuilds-client.js The iniBuilds engine (D5)
 lib/profile-store.js    Profiles and stored credentials

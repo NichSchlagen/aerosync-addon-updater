@@ -97,6 +97,15 @@ const ui = {
   progress: (data) => ui.send('updates:progress', data),
   called: (channel) => ui.calls.filter((call) => call.channel === channel),
   failNext: (channel, message) => ui.failures.set(channel, message),
+  async selectProfile(change) {
+    ui.profiles = [...ui.profiles, { ...PROFILE, id: 'added', ...change }];
+    await ui.run("loadProfiles().then(() => document.querySelector('#profileList li:last-child button').click())");
+  },
+  async reload() {
+    await win.loadFile(PAGE);
+    await ui.size(1320, 880);
+    await ui.until(`document.readyState === 'complete' && logBox.textContent !== ''`);
+  },
   async check() {
     await ui.run('btnCheck.click()');
     await ui.until('!btnInstall.disabled');
@@ -193,6 +202,60 @@ test('a failed installation says why', async () => {
   assert.match(await ui.run('askText.textContent'), /Disk is full/);
 });
 
+// 1064x620 is what the page gets of the smallest window, without its title and menu bar.
+for (const [width, height] of [[1064, 620], [1080, 700], [1320, 880], [1920, 1080], [2560, 1440], [3440, 1440]]) {
+  test(`fills ${width}x${height}`, async () => {
+    await ui.size(width, height);
+    await ui.selectProfile({ name: 'A very long aircraft name with every option 1000 XWB', productDir: `D:\\${'folder\\'.repeat(20)}` });
+
+    const look = async (when) => {
+      for (const tab of ['update', 'settings', 'log']) {
+        await ui.run(`showTab('${tab}'); document.getAnimations().forEach((item) => item.finish())`);
+        const seen = await ui.run(`(() => {
+          const box = (css) => document.querySelector(css).getBoundingClientRect();
+          const say = document.querySelector('.say');
+          const rows = document.querySelector('.scroll');
+          return {
+            right: box('.work').right,
+            bottom: box('.body').bottom,
+            sideways: document.documentElement.scrollWidth,
+            isNameCut: say.scrollHeight > say.clientHeight,
+            areButtonsInside: box('.say .acts').bottom <= box('.band').bottom,
+            isListTooLow: rows.checkVisibility() && rows.clientHeight < 100
+          };
+        })()`);
+        assert.deepEqual(seen, {
+          right: width, bottom: height, sideways: width, isNameCut: false, areButtonsInside: true, isListTooLow: false
+        }, `${tab} ${when}`);
+      }
+    };
+    await look('before a check');
+    await ui.check();
+    await look('with a plan');
+  });
+}
+
+test('wide windows show the log and two settings columns', async () => {
+  await ui.size(3440, 1440);
+  await ui.run("showTab('settings')");
+  assert.equal(await ui.run('logBox.checkVisibility()'), true);
+  assert.equal(await ui.run("new Set([...document.querySelectorAll('.groups > section')].map((item) => item.getBoundingClientRect().left)).size"), 2);
+  await ui.size(1320, 880);
+  assert.equal(await ui.run('logBox.checkVisibility()'), false);
+});
+
+test('profiles stay locked while a check runs', async () => {
+  await ui.run("profileName.value = 'changed'; btnCheck.click()");
+  await ui.until("selectedProfileName.textContent === 'changed'");
+  assert.equal(await ui.run("state.checkRunning && [...document.querySelectorAll('#profileList button')].some((item) => !item.disabled)"), false);
+});
+
+test('without a profile the settings are open', async () => {
+  ui.profiles = [];
+  await ui.reload();
+  assert.equal(await ui.run('profileName.checkVisibility()'), true);
+});
+
 app.whenReady().then(async () => {
   fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8')
     .matchAll(/invoke\('([^']+)'/g)
@@ -219,9 +282,7 @@ app.whenReady().then(async () => {
     errors.length = 0;
     try {
       await win.webContents.session.clearStorageData();
-      await win.loadFile(PAGE);
-      await ui.size(1320, 880);
-      await ui.until(`document.readyState === 'complete' && logBox.textContent !== ''`);
+      await ui.reload();
       await run();
       assert.deepEqual(errors, [], 'errors in the page');
       console.log(`ok   ${name}`);

@@ -578,7 +578,9 @@ function createMainWindow() {
     height: 880,
     minWidth: 1080,
     minHeight: 700,
-    backgroundColor: '#f2efe7',
+    // Shown with the first paint, so that no empty window flashes up.
+    show: false,
+    backgroundColor: '#101113',
     icon: resolveWindowIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -609,6 +611,11 @@ function createMainWindow() {
       errorDescription,
       url: validatedURL
     });
+    mainWindow.show();
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
   });
 
   mainWindow.loadFile(path.join(__dirname, 'src/index.html'));

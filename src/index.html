@@ -6,282 +6,234 @@
     <title>AeroSync Addon Updater</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body>
-    <div class="bg-shape bg-shape-a" aria-hidden="true"></div>
-    <div class="bg-shape bg-shape-b" aria-hidden="true"></div>
+  <body class="app" data-tab="update" data-stage="tall">
+    <aside class="rail">
+      <div class="word">Aero<b>Sync</b></div>
+      <ul id="profileList" data-i18n-aria-label="sidebar.profiles" aria-label="Profiles"></ul>
+      <button id="btnNewProfile" class="add fill" type="button" data-i18n="btn.newProfile">New profile</button>
+      <div class="foot">
+        <div>
+          <label for="languageSelect" data-i18n="label.language">Language</label>
+          <select id="languageSelect"></select>
+        </div>
+        <div>
+          <span id="appVersion" data-i18n-title="tooltip.appVersion" title="Installed app version">v?</span>
+          <button id="btnCheckAppUpdate" type="button" data-i18n="btn.checkAppUpdate">Check for updates</button>
+        </div>
+      </div>
+    </aside>
 
-    <main class="app-shell">
-      <aside class="sidebar">
-        <div class="sidebar-brand">
-          <div class="brand-mark" aria-hidden="true"></div>
-          <div class="brand-text">
-            <div class="brand-title" data-i18n="brand.title">AEROSYNC</div>
-            <div class="brand-subtitle" data-i18n="brand.subtitle">ADDON UPDATER</div>
+    <main class="work">
+      <header class="band">
+        <div class="say">
+          <h1 id="selectedProfileName"></h1>
+          <p id="selectedProfileDir" class="path"></p>
+          <p class="now"><span id="runStatus" aria-live="polite"></span><small id="progressMeta"></small></p>
+          <div class="acts">
+            <button id="btnInstall" class="btn main fill" type="button" disabled data-i18n="btn.install">Install</button>
+            <button id="btnPause" class="btn main fill" type="button" disabled data-i18n="btn.pause">Pause</button>
+            <button id="btnCheck" class="btn main fill" type="button" data-i18n="btn.checkUpdates">Check updates</button>
+            <button id="btnCancel" class="btn bad fill" type="button" disabled data-i18n="btn.cancel">Cancel</button>
+            <button id="btnRollback" class="btn fill" type="button" disabled data-i18n="btn.rollback">Roll back</button>
           </div>
         </div>
-        <div class="sidebar-head">
-          <h1 data-i18n="sidebar.profiles">Profile</h1>
-          <button id="btnNewProfile" class="btn btn-ghost" data-i18n="btn.newProfile">New</button>
-        </div>
-        <ul id="profileList" class="profile-list"></ul>
-      </aside>
+        <div id="progressBar" class="bar" role="progressbar" data-i18n-aria-label="progress.label" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><i id="progressFill"></i></div>
+      </header>
 
-      <section class="content">
-        <div class="content-scroll">
-          <header class="content-head">
-            <div>
-              <h2 id="selectedProfileName">No Profile</h2>
+      <div id="tabs" class="tabs" role="tablist">
+        <button id="tabUpdate" type="button" role="tab" data-tab="update" aria-controls="panelUpdate" aria-selected="true" data-i18n="tab.update">Update</button>
+        <button id="tabSettings" type="button" role="tab" data-tab="settings" aria-controls="panelSettings" aria-selected="false" tabindex="-1" data-i18n="tab.settings">Settings</button>
+        <button id="tabLog" type="button" role="tab" data-tab="log" aria-controls="panelLog" aria-selected="false" tabindex="-1" data-i18n="tab.log">Log</button>
+      </div>
+
+      <div class="body">
+        <div id="panelUpdate" role="tabpanel" aria-labelledby="tabUpdate">
+          <section id="startView" class="pane">
+            <h2 data-i18n="panel.mode">What should be checked?</h2>
+            <div class="modes">
+              <label><input id="optFresh" type="checkbox" /><strong data-i18n="option.freshInstall">Reinstall everything</strong><span data-i18n="mode.fresh.hint"></span></label>
+              <label><input id="optRepair" type="checkbox" /><strong data-i18n="option.repairVerify">Check and repair everything</strong><span data-i18n="mode.repair.hint"></span></label>
             </div>
-            <div class="head-actions">
-              <span id="appVersionChip" class="chip" data-i18n-title="tooltip.appVersion" title="Installed app version">v?</span>
-              <button id="btnCheckAppUpdate" class="btn btn-ghost" data-i18n="btn.checkAppUpdate">Check app update</button>
-              <label class="language-picker">
-                <span data-i18n="label.language">Language</span>
-                <select id="languageSelect" data-i18n-aria-label="label.language"></select>
-              </label>
-              <button id="btnSaveProfile" class="btn btn-primary" data-i18n="btn.saveProfile">Save Profile</button>
-              <button id="btnDeleteProfile" class="btn btn-danger" data-i18n="btn.deleteProfile">Delete Profile</button>
-            </div>
-          </header>
-
-          <section class="workspace-grid">
-            <article class="panel">
-              <h3 class="panel-title" data-i18n="panel.profileConfig">Profile Configuration</h3>
-              <div class="form-grid">
-                <label>
-                  <span data-i18n="field.profileName">Profile Name</span>
-                  <input id="profileName" type="text" placeholder="A320 Ultimate" data-i18n-placeholder="placeholder.profileName" />
-                </label>
-
-                <label>
-                  <span data-i18n="field.updateHost">Update Host</span>
-                  <input id="host" type="text" placeholder="https://update.x-plane.org" data-i18n-placeholder="placeholder.host" />
-                </label>
-
-                <label class="full-row">
-                  <span data-i18n="field.productDir">Product Directory</span>
-                  <div class="inline-path">
-                    <input id="productDir" type="text" placeholder="/home/user/X-Plane/Aircraft" data-i18n-placeholder="placeholder.productDir" />
-                    <button id="btnPickDir" class="btn btn-ghost" type="button" data-i18n="btn.browse">Browse</button>
-                  </div>
-                </label>
-
-                <label id="fieldLoginWrap">
-                  <span data-i18n="field.login">Login / Email</span>
-                  <input id="login" type="text" placeholder="your-login" data-i18n-placeholder="placeholder.login" />
-                </label>
-
-                <label id="fieldLicenseKeyWrap">
-                  <span data-i18n="field.licenseKey">License Key</span>
-                  <input id="licenseKey" type="password" placeholder="xxxx-xxxx-xxxx" data-i18n-placeholder="placeholder.licenseKey" />
-                </label>
-
-                <label id="fieldPasswordWrap" hidden>
-                  <span data-i18n="field.password">Password (iniBuilds)</span>
-                  <input id="password" type="password" placeholder="your-password" data-i18n-placeholder="placeholder.password" />
-                </label>
-
-                <label id="fieldIniBuildsProductWrap" class="full-row" hidden>
-                  <span data-i18n="field.inibuildsProduct">iniBuilds Produkt</span>
-                  <select id="inibuildsProductId">
-                    <option value="0" selected data-i18n="placeholder.inibuildsProduct">(erst „Updates prüfen“)</option>
-                  </select>
-                </label>
-
-                <label id="fieldIniBuildsActivationKeyWrap" class="full-row" hidden>
-                  <span data-i18n="field.inibuildsActivationKey">Activation / Product Key</span>
-                  <div class="inline-path">
-                    <input id="inibuildsActivationKey" type="text" readonly />
-                    <button id="btnCopyIniBuildsActivationKey" class="btn btn-ghost" type="button" data-i18n="btn.copy">Copy</button>
-                  </div>
-                </label>
-                <label class="full-row">
-                  <span data-i18n="field.ignoreList" data-i18n-title="tooltip.ignoreList" title="One path pattern per line. Lines starting with # are ignored.">Ignore List</span>
-                  <textarea id="ignoreList" rows="4" data-i18n-placeholder="placeholder.ignoreList" placeholder="liveries/
-objects/custom.obj"></textarea>
-                </label>
-              </div>
-            </article>
-
-            <article class="panel">
-              <h3 class="panel-title" data-i18n="panel.updateConfig">Update Configuration</h3>
-              <div class="settings-grid">
-                <label id="fieldChannelWrap">
-                  <span data-i18n="field.channel">Release Channel</span>
-                  <select id="channel">
-                    <option value="release" selected data-i18n="channel.release">Release (stable)</option>
-                    <option value="beta" data-i18n="channel.beta">Beta</option>
-                    <option value="alpha" data-i18n="channel.alpha">Alpha</option>
-                  </select>
-                </label>
-
-                <label>
-                  <span data-i18n="field.provider">Update provider</span>
-                  <select id="provider">
-                    <option value="xupdater" selected data-i18n="provider.xupdater">X-Updater</option>
-                    <option value="inibuilds" data-i18n="provider.inibuilds">iniBuilds</option>
-                  </select>
-                </label>
-
-                <label id="fieldSinceWrap">
-                  <span data-i18n="field.since">Snapshot Number (since)</span>
-                  <input id="packageVersion" type="number" min="0" step="1" value="0" />
-                </label>
-              </div>
-
-              <div class="options-row">
-                <label><input id="optFresh" type="checkbox" /> <span data-i18n="option.freshInstall">Fresh Install</span></label>
-                <label><input id="optRepair" type="checkbox" /> <span data-i18n="option.repairVerify" data-i18n-title="tooltip.repairSince" title="For repair mode, &quot;since&quot; is ignored and all known files are hash-verified.">Repair / Verify</span></label>
-                <label><input id="rememberAuth" type="checkbox" checked /> <span data-i18n="option.rememberAuth">Store credentials in profile</span></label>
-              </div>
-
-              <div class="run-row">
-                <button id="btnCheck" class="btn btn-primary" data-i18n="btn.checkUpdates">Check Updates</button>
-                <button id="btnInstall" class="btn btn-accent" disabled data-i18n="btn.install">Install</button>
-                <button id="btnRollback" class="btn btn-ghost" disabled data-i18n="btn.rollback">Rollback</button>
-                <button id="btnPause" class="btn btn-ghost" disabled data-i18n="btn.pause">Pause</button>
-                <button id="btnCancel" class="btn btn-danger" disabled data-i18n="btn.cancel">Cancel</button>
-                <span id="runStatus" class="status" data-i18n="status.ready">Ready</span>
-              </div>
-            </article>
           </section>
 
-          <section class="panel progress-panel progress-panel-wide" aria-live="polite">
-            <div class="progress-head">
-              <strong id="progressLabel" data-i18n="progress.ready">Ready</strong>
-              <span id="progressPercent" class="chip">0%</span>
-            </div>
-            <div class="progress-track">
-              <div id="progressFill" class="progress-fill"></div>
-            </div>
-            <div class="progress-meta" id="progressMeta">0 / 0</div>
-            <div class="progress-file" id="progressFile">-</div>
-          </section>
-
-          <section class="summary-grid" id="summaryGrid">
-            <article class="summary-card" id="sumSnapshotCard">
-              <h3 data-i18n="summary.snapshot">Snapshot</h3>
-              <p id="sumSnapshot">-</p>
-            </article>
-            <article class="summary-card">
-              <h3 data-i18n="summary.files">Files</h3>
-              <p id="sumFiles">-</p>
-            </article>
-            <article class="summary-card">
-              <h3 data-i18n="summary.download">Download (network)</h3>
-              <p id="sumDownload">-</p>
-            </article>
-            <article class="summary-card">
-              <h3 data-i18n="summary.disk">Disk (unpacked)</h3>
-              <p id="sumDisk">-</p>
-            </article>
-            <article class="summary-card">
-              <h3 data-i18n="summary.warnings">Warnings</h3>
-              <p id="sumWarnings">-</p>
-            </article>
-          </section>
-
-          <section class="panel" id="optionalPackagesPanel">
-            <div class="panel-head">
-              <h3 class="panel-title" data-i18n="panel.optionalPackages">Optional packages</h3>
-              <span id="optionalPackageCount" class="chip">0 entries</span>
-            </div>
-            <p id="optionalPackagesEmpty" class="optional-packages-empty" data-i18n="optional.none">No optional packages available.</p>
-            <div id="optionalPackagesList" class="optional-packages-list" data-i18n-aria-label="panel.optionalPackages" aria-label="Optional packages"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head">
-              <h3 class="panel-title" data-i18n="panel.filePlan">Planned File Plan</h3>
-              <span id="actionCount" class="chip">0 entries</span>
-            </div>
-            <div class="plan-tools">
-              <div class="plan-filters">
-                <label class="plan-filter">
-                  <span data-i18n="table.searchLabel">Search</span>
-                  <input
-                    id="planSearch"
-                    type="text"
-                    data-i18n-placeholder="placeholder.planSearch"
-                    placeholder="Search package or file path"
-                  />
-                </label>
-                <label class="plan-filter">
-                  <span data-i18n="table.filterAction">Action</span>
-                  <select id="planActionFilter">
-                    <option value="all" data-i18n="table.filterAll">All</option>
-                    <option value="update" data-i18n="table.filterUpdate">Update</option>
-                    <option value="delete" data-i18n="table.filterDelete">Delete</option>
-                  </select>
-                </label>
-                <label class="plan-filter plan-filter-size">
-                  <span data-i18n="table.pageSize">Rows per page</span>
-                  <select id="planPageSize">
+          <section id="planView" class="plan" hidden>
+            <div class="files">
+              <div class="tools">
+                <input id="planSearch" class="in" type="search" data-i18n-aria-label="table.searchLabel" aria-label="Search files" data-i18n-placeholder="placeholder.planSearch" />
+                <select id="planActionFilter" class="in" data-i18n-aria-label="table.filterAction" aria-label="Action">
+                  <option value="all" data-i18n="table.filterAll">All</option>
+                  <option value="update" data-i18n="table.filterUpdate">Update</option>
+                  <option value="delete" data-i18n="table.filterDelete">Delete</option>
+                </select>
+              </div>
+              <div class="scroll" tabindex="0" role="region" data-i18n-aria-label="panel.filePlan" aria-label="Files">
+                <table class="t">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="col-file" data-i18n="table.file">File</th>
+                      <th scope="col" class="col-package" data-i18n="table.package">Package</th>
+                      <th scope="col" class="col-action" data-i18n="table.action">Action</th>
+                      <th scope="col" class="col-size" data-i18n="table.size">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody id="actionsTableBody"></tbody>
+                </table>
+              </div>
+              <div class="pages">
+                <span id="planPageInfo"></span>
+                <div>
+                  <label for="planPageSize" data-i18n="table.pageSize">Rows per page</label>
+                  <select id="planPageSize" class="in">
                     <option value="50">50</option>
                     <option value="100" selected>100</option>
                     <option value="200">200</option>
                     <option value="300">300</option>
                     <option value="600">600</option>
                   </select>
-                </label>
-              </div>
-              <div class="plan-pagination">
-                <button id="btnPlanPrev" class="btn btn-ghost" type="button" data-i18n="btn.prevPage">Previous</button>
-                <span id="planPageInfo" class="plan-page-info">Page 1 / 1</span>
-                <button id="btnPlanNext" class="btn btn-ghost" type="button" data-i18n="btn.nextPage">Next</button>
+                  <button id="btnPlanPrev" class="btn small fill" type="button" data-i18n="btn.prevPage">Previous</button>
+                  <button id="btnPlanNext" class="btn small fill" type="button" data-i18n="btn.nextPage">Next</button>
+                </div>
               </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th class="col-action" data-i18n="table.action">Action</th>
-                    <th class="col-package" data-i18n="table.package">Package</th>
-                    <th class="col-file" data-i18n="table.file">File</th>
-                    <th class="col-size" data-i18n="table.size">Size</th>
-                  </tr>
-                </thead>
-                <tbody id="actionsTableBody">
-                  <tr>
-                    <td colspan="4" class="empty" data-i18n="table.noPlanYet">No update plan created yet.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head">
-              <h3 class="panel-title" data-i18n="panel.log">Log</h3>
-              <button id="btnClearLog" class="btn btn-ghost" data-i18n="btn.clearLog">Clear Log</button>
-            </div>
-            <pre id="logBox" class="log-box"></pre>
+            <aside class="side">
+              <section>
+                <h2 data-i18n="panel.summary">This update</h2>
+                <dl>
+                  <div id="sumSnapshotCard"><dt data-i18n="summary.snapshot">Snapshot</dt><dd id="sumSnapshot">-</dd></div>
+                  <div><dt data-i18n="summary.files">Files</dt><dd id="sumFiles">-</dd></div>
+                  <div><dt data-i18n="summary.download">Download</dt><dd id="sumDownload">-</dd></div>
+                  <div><dt data-i18n="summary.disk">On disk</dt><dd id="sumDisk">-</dd></div>
+                  <div><dt data-i18n="summary.warnings">Warnings</dt><dd id="sumWarnings">-</dd></div>
+                </dl>
+              </section>
+              <section id="optionalPackagesPanel">
+                <h2 data-i18n="panel.optionalPackages">Optional packages</h2>
+                <div id="optionalPackagesList"></div>
+              </section>
+            </aside>
           </section>
         </div>
-      </section>
+
+        <div id="panelSettings" class="set" role="tabpanel" aria-labelledby="tabSettings" hidden>
+          <div class="pane">
+            <div class="groups">
+              <section>
+                <h2 data-i18n="panel.aircraft">Aircraft</h2>
+                <div class="row">
+                  <label for="profileName" data-i18n="field.profileName">Name</label>
+                  <input id="profileName" class="in" type="text" data-i18n-placeholder="placeholder.profileName" />
+                </div>
+                <div class="row">
+                  <div><label for="productDir" data-i18n="field.productDir">Folder</label><p id="productDirHint"></p></div>
+                  <div class="duo">
+                    <input id="productDir" class="in" type="text" />
+                    <button id="btnPickDir" class="btn small fill" type="button" data-i18n="btn.browse">Choose</button>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h2 data-i18n="panel.source">Source</h2>
+                <div class="row">
+                  <label for="provider" data-i18n="field.provider">Provider</label>
+                  <select id="provider" class="in">
+                    <option value="xupdater" selected data-i18n="provider.xupdater">X-Updater</option>
+                    <option value="inibuilds" data-i18n="provider.inibuilds">iniBuilds</option>
+                  </select>
+                </div>
+                <div id="fieldChannelWrap" class="row">
+                  <div><label for="channel" data-i18n="field.channel">Channel</label><p data-i18n="hint.channel"></p></div>
+                  <select id="channel" class="in">
+                    <option value="release" selected data-i18n="channel.release">Release (stable)</option>
+                    <option value="beta" data-i18n="channel.beta">Beta</option>
+                    <option value="alpha" data-i18n="channel.alpha">Alpha</option>
+                  </select>
+                </div>
+                <div class="row">
+                  <div><strong data-i18n="field.credentials">Credentials</strong><p id="credentialsHint"></p></div>
+                  <div class="stack">
+                    <label id="fieldLoginWrap"><span data-i18n="field.login">Login or e-mail</span><input id="login" class="in" type="text" /></label>
+                    <label id="fieldLicenseKeyWrap"><span data-i18n="field.licenseKey">Licence key</span><input id="licenseKey" class="in" type="password" /></label>
+                    <label id="fieldPasswordWrap" hidden><span data-i18n="field.password">Password</span><input id="password" class="in" type="password" /></label>
+                    <label class="check"><input id="rememberAuth" type="checkbox" checked /><span data-i18n="option.rememberAuth">Store encrypted on this PC</span></label>
+                  </div>
+                </div>
+                <div id="fieldIniBuildsProductWrap" class="row" hidden>
+                  <div><label for="inibuildsProductId" data-i18n="field.inibuildsProduct">Product</label><p data-i18n="hint.inibuildsProduct"></p></div>
+                  <select id="inibuildsProductId" class="in"></select>
+                </div>
+                <div id="fieldIniBuildsActivationKeyWrap" class="row" hidden>
+                  <label for="inibuildsActivationKey" data-i18n="field.inibuildsActivationKey">Activation key</label>
+                  <div class="duo">
+                    <input id="inibuildsActivationKey" class="in" type="text" readonly />
+                    <button id="btnCopyIniBuildsActivationKey" class="btn small fill" type="button" data-i18n="btn.copy">Copy</button>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h2 data-i18n="panel.exceptions">Exceptions</h2>
+                <div class="row">
+                  <div><label for="ignoreList" data-i18n="field.ignoreList">Leave alone</label><p data-i18n="hint.ignoreList"></p></div>
+                  <textarea id="ignoreList" class="in" rows="4" spellcheck="false" data-i18n-placeholder="placeholder.ignoreList"></textarea>
+                </div>
+              </section>
+
+              <section>
+                <h2 data-i18n="panel.advanced">Advanced</h2>
+                <div class="row">
+                  <label for="host" data-i18n="field.updateHost">Update server</label>
+                  <input id="host" class="in" type="text" data-i18n-placeholder="placeholder.host" />
+                </div>
+                <div id="fieldSinceWrap" class="row">
+                  <div><label for="packageVersion" data-i18n="field.since">Installed snapshot</label><p data-i18n="hint.since"></p></div>
+                  <input id="packageVersion" class="in" type="number" min="0" step="1" value="0" />
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="save">
+            <button id="btnDeleteProfile" class="btn small bad fill" type="button" data-i18n="btn.deleteProfile">Delete profile</button>
+            <button id="btnSaveProfile" class="btn small main fill" type="button" data-i18n="btn.saveProfile">Save</button>
+          </div>
+        </div>
+
+        <!-- One log for both places: its own tab, and beside the work in a wide window. -->
+        <div id="panelLog" class="dock" role="tabpanel" aria-labelledby="tabLog">
+          <div class="head">
+            <h2 data-i18n="panel.log">Log</h2>
+            <div class="acts">
+              <button id="btnExportDiagnostics" class="btn small fill" type="button" data-i18n="btn.exportDiagnostics">Export diagnostics</button>
+              <button id="btnClearLog" class="btn small fill" type="button" data-i18n="btn.clearLog">Clear</button>
+            </div>
+          </div>
+          <div id="logBox" class="log" tabindex="0" role="region" data-i18n-aria-label="panel.log" aria-label="Log"></div>
+        </div>
+      </div>
     </main>
 
     <dialog id="releaseNotesModal" class="release-notes" aria-labelledby="releaseNotesTitle">
-      <h2 id="releaseNotesTitle" data-i18n="panel.releaseNotes">Release Notes</h2>
+      <h2 id="releaseNotesTitle" data-i18n="panel.releaseNotes">Release notes</h2>
       <p id="releaseNotesMeta">-</p>
-      <div id="releaseNotesContent" class="release-notes-content"></div>
-      <div class="dialog-buttons">
-        <button id="btnOpenReleaseNotesPage" class="btn btn-primary" type="button" data-i18n="btn.openReleasePage">Open release page</button>
-        <button id="btnCloseReleaseNotes" class="btn btn-ghost" type="button" data-i18n="btn.close">Close</button>
+      <div id="releaseNotesContent" class="release-notes-content" tabindex="0"></div>
+      <div class="acts">
+        <button id="btnOpenReleaseNotesPage" class="btn main fill" type="button" data-i18n="btn.openReleasePage">Open release page</button>
+        <button id="btnCloseReleaseNotes" class="btn fill" type="button" data-i18n="btn.close">Close</button>
       </div>
     </dialog>
 
     <dialog id="ask" aria-labelledby="askTitle" aria-describedby="askText">
       <h2 id="askTitle"></h2>
       <p id="askText"></p>
-      <input id="askValue" type="text" readonly aria-labelledby="askTitle" />
-      <div class="dialog-buttons">
-        <button id="askYes" class="btn btn-primary" type="button"></button>
-        <button id="askNo" class="btn btn-ghost" type="button"></button>
-        <button id="askClose" class="btn btn-ghost" type="button" data-i18n="btn.close">Close</button>
+      <input id="askValue" class="in" type="text" readonly aria-labelledby="askTitle" />
+      <div class="acts">
+        <button id="askYes" class="btn main fill" type="button"></button>
+        <button id="askNo" class="btn fill" type="button"></button>
+        <button id="askClose" class="btn fill" type="button" data-i18n="btn.close">Close</button>
       </div>
     </dialog>
 
+    <script src="./view-model.js"></script>
     <script src="./dialogs.js"></script>
     <script src="./renderer.js"></script>
   </body>
