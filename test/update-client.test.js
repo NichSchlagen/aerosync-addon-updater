@@ -10,10 +10,15 @@ const { UpdateClient } = require('../lib/update-client');
 
 const md5 = (text) => crypto.createHash('md5').update(text).digest('hex');
 
+function tempDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aerosync-plan-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
 // Plans an update of a folder with these files against a server with these entries.
 async function plan(t, onDisk, serverFiles) {
-  const productDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aerosync-plan-'));
-  t.after(() => fs.rmSync(productDir, { recursive: true, force: true }));
+  const productDir = tempDir(t);
   for (const [name, text] of Object.entries(onDisk)) {
     fs.mkdirSync(path.dirname(path.join(productDir, name)), { recursive: true });
     fs.writeFileSync(path.join(productDir, name), text);
@@ -50,4 +55,75 @@ test('two files that differ in case are still two files where the disk says so',
   const actions = await plan(t, { 'Wing.obj': 'old', 'wing.obj': 'new' }, server);
   const isOneFile = fs.existsSync(__filename.toUpperCase());
   assert.deepEqual(actions, isOneFile ? [] : ['delete Wing.obj']);
+});
+
+// Installs 'new' as a.txt into each of these packages of one aircraft and rolls that back.
+async function installAndRollBack(t, onDisk, packageDirs, installProfile = {}) {
+  const productDir = tempDir(t);
+  const write = (name, text) => {
+    fs.mkdirSync(path.dirname(path.join(productDir, name)), { recursive: true });
+    fs.writeFileSync(path.join(productDir, name), text);
+  };
+  const read = () => Object.fromEntries(fs.readdirSync(productDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .map((file) => [path.relative(productDir, file).replaceAll('\\', '/'), fs.readFileSync(file, 'utf8')]));
+  Object.entries(onDisk).forEach(([name, text]) => write(name, text));
+
+  const [root, ...subProducts] = packageDirs.map((dir, id) => ({
+    id: String(id), name: `Package ${id}`, location: { path: dir },
+    snapshots: [{ type: 'release', number: 2, _links: { 'xu:files': { href: '/files' } } }]
+  }));
+  const answers = {
+    '/api/v2/service/auth/consumers': { token: 'token' },
+    '/api/v2/experimental/updates': [{ ...root, subProducts }],
+    '/files': [{ location: 'a.txt', state: 'UPDATE', size: 3, hash: md5('new'), _links: { 'xu:data': { href: '/data' } } }]
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname } = new URL(url);
+    return pathname === '/data' ? new Response('new') : Response.json(answers[pathname]);
+  });
+
+  const client = new UpdateClient({ tempDir: tempDir(t), snapshotDir: tempDir(t) });
+  t.after(() => client.destroy());
+  const profile = {
+    id: 'p', name: 'A320', host: 'https://example.com', login: 'me', licenseKey: 'key', productDir, packageVersion: 1, ignoreList: []
+  };
+  const { planId } = await client.createUpdatePlan(profile, {});
+  await client.installPlan({ ...profile, ...installProfile }, planId).catch((error) => {
+    error.files = read();
+    throw error;
+  });
+  const installed = read();
+  await client.rollbackLatestSnapshot(profile);
+  return { installed, rolledBack: read() };
+}
+
+test('a rollback brings back a package in a subfolder', async (t) => {
+  const { installed, rolledBack } = await installAndRollBack(t, { 'plugins/extra/a.txt': 'old' }, ['plugins/extra']);
+  assert.deepEqual(installed, { 'plugins/extra/a.txt': 'new' });
+  assert.deepEqual(rolledBack, { 'plugins/extra/a.txt': 'old' });
+});
+
+test('a rollback tells two packages with the same file name apart', async (t) => {
+  const onDisk = { 'a.txt': 'old', 'plugins/extra/a.txt': 'old extra' };
+  const { installed, rolledBack } = await installAndRollBack(t, onDisk, ['', 'plugins/extra']);
+  assert.deepEqual(installed, { 'a.txt': 'new', 'plugins/extra/a.txt': 'new' });
+  assert.deepEqual(rolledBack, onDisk);
+});
+
+test('a rollback removes a new file in a subfolder and nothing else', async (t) => {
+  const onDisk = { 'a.txt': 'mine' };
+  const { installed, rolledBack } = await installAndRollBack(t, onDisk, ['plugins/extra']);
+  assert.deepEqual(installed, { 'a.txt': 'mine', 'plugins/extra/a.txt': 'new' });
+  assert.deepEqual(rolledBack, onDisk);
+});
+
+test('a plan for another folder is not installed', async (t) => {
+  const onDisk = { 'a.txt': 'old' };
+  await assert.rejects(installAndRollBack(t, onDisk, [''], { productDir: tempDir(t) }), (error) => {
+    assert.match(error.message, /check updates again/i);
+    assert.deepEqual(error.files, onDisk);
+    return true;
+  });
 });

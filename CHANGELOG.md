@@ -9,6 +9,10 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 
 ## [Unreleased]
 
+### Fixed
+
+- *Roll back* also restores files that belong to an add-on package in a subfolder of the aircraft. Until now they stayed on the new version. Backups made before this fix still miss them.
+
 ## [3.0.0] - 2026-12-27
 
 ### Upgrading
