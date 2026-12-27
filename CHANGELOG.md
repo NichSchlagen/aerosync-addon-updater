@@ -1,0 +1,100 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Up to 2.1.3 this is a summary. The linked release notes have the details.
+
+## [Unreleased]
+
+### Changed
+
+- AeroSync runs on Electron 43, up from 41.
+
+## [2.1.3] - 2026-05-02
+
+### Security
+
+- Updated Electron to 41.5.0 and fixed a high-severity vulnerability in the build tools.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.1.3)
+
+## [2.1.2] - 2026-04-08
+
+### Security
+
+- Updated dependencies to fix audit findings in the build tools.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.1.2)
+
+## [2.1.1] - 2026-03-03
+
+### Fixed
+
+- Release packages build reliably again. [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.1.1)
+
+## [2.1.0] - 2026-03-03
+
+### Added
+
+- The installation shows its speed and the remaining time.
+- The app shows the release notes when it finds a new version.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.1.0)
+
+## [2.0.3] - 2026-03-01
+
+### Fixed
+
+- The app icon appears in Linux desktop menus, including KDE.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.0.3)
+
+## [2.0.2] - 2026-02-22
+
+### Changed
+
+- Fields that iniBuilds does not use are hidden for iniBuilds profiles.
+
+### Fixed
+
+- Download progress no longer floods the log. [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.0.2)
+
+## [2.0.1] - 2026-02-22
+
+### Fixed
+
+- Pause, resume and cancel work while an iniBuilds package is downloading.
+- iniBuilds updates delete files that are no longer part of the product.
+- The file count in the summary includes deleted files.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.0.1)
+
+## [2.0.0] - 2026-02-21
+
+### Added
+
+- iniBuilds products can be checked, installed and rolled back.
+  [Release notes](https://github.com/NichSchlagen/aerosync-addon-updater/releases/tag/v2.0.0)
+
+## [1.5.0] - 2026-02-19
+
+### Added
+
+- The last installation can be rolled back.
+
+## [1.4.0] - 2026-02-17
+
+### Added
+
+- The file list has search, a filter by action, and pages.
+- Profiles can be imported and exported, and diagnostics can be exported.
+
+[Unreleased]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.3...HEAD
+[2.1.3]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.2...v2.1.3
+[2.1.2]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.1...v2.1.2
+[2.1.1]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.0...v2.1.1
+[2.1.0]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.0.3...v2.1.0
+[2.0.3]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.0.2...v2.0.3
+[2.0.2]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.0.1...v2.0.2
+[2.0.1]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.0.0...v2.0.1
+[2.0.0]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v1.5.0...v2.0.0
+[1.5.0]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v1.3.0...v1.4.0
