@@ -9,6 +9,14 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-27
+
+### Upgrading
+
+- The interface is new, and the controls you know have moved. Your profiles and settings are kept.
+- *Fresh Install* is now *Reinstall everything*, and *Repair* is now *Check and repair everything*. Both are in the *Update* tab. After an installation, or when you select another profile, the choice goes back to the normal update.
+- The profile fields are in the *Settings* tab, and the ignore list is called *Leave alone* there.
+
 ### Changed
 
 - AeroSync runs on Electron 45.8, up from 41.5.
@@ -106,7 +114,8 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 - The file list has search, a filter by action, and pages.
 - Profiles can be imported and exported, and diagnostics can be exported.
 
-[Unreleased]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.3...HEAD
+[Unreleased]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.3...v3.0.0
 [2.1.3]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/NichSchlagen/aerosync-addon-updater/compare/v2.1.0...v2.1.1
