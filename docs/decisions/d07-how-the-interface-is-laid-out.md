@@ -37,4 +37,4 @@ in place. A framework would have added a build step and put working install code
 
 ## Where this stands
 
-Decided, not built yet.
+Built. The page is in `src/`, and `scripts/ui-test.js` checks it at every size.

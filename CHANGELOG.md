@@ -13,6 +13,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 
 - AeroSync runs on Electron 45.8, up from 41.5.
 - A new interface: profiles on the left, and tabs for the update, the settings and the log. It uses the whole window at every size, and a wide window shows the log beside the work.
+- A 3D stage shows the aircraft. During an installation it is built from nose to tail with the real progress.
 - One main button always names the next step, and three choices replace the *Fresh Install* and *Repair* checkboxes. The full reinstall now says that it deletes files that are not part of the product.
 - The file list marks finished files, and the warnings are shown beside it.
 - A dark and a light theme. AeroSync follows the system until you pick one in the rail.

@@ -388,6 +388,31 @@ test('iniBuilds hides snapshot and optional packages', async () => {
   assert.deepEqual(await ui.run("showTab('settings'); [sumSnapshotCard, optionalPackagesPanel, fieldChannelWrap].map((item) => !item.hidden)"), [false, false, false]);
 });
 
+test('the stage follows the phase', async () => {
+  await ui.run('window.seen = []; stage.set = (next) => seen.push(next); 0');
+  await ui.check();
+  assert.equal(await ui.run("seen.some((item) => item.mode === 'check')"), true);
+  await ui.run('btnInstall.click()');
+  await ui.progress({ index: 351, total: 700, type: 'update', path: 'a', message: 'UPDATE a' });
+  assert.deepEqual(await ui.run('(({ mode, progress }) => ({ mode, progress }))(seen.at(-1))'), { mode: 'install', progress: 0.5 });
+});
+
+test('works without WebGL2', async () => {
+  const { debugger: cdp } = win.webContents;
+  cdp.attach();
+  await cdp.sendCommand('Page.enable');
+  await cdp.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext = () => null' });
+  await ui.reload();
+  cdp.detach();
+  assert.equal(await ui.run("document.createElement('canvas').getContext('2d')"), null);
+  await ui.check();
+});
+
+test('survives a lost graphics context', async () => {
+  await ui.run("document.getElementById('stage').dispatchEvent(new Event('webglcontextlost'))");
+  await ui.check();
+});
+
 app.whenReady().then(async () => {
   fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8')
     .matchAll(/invoke\('([^']+)'/g)

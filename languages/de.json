@@ -233,6 +233,7 @@
     "band.cancelled": "Installation abgebrochen",
     "band.cancelled.detail": "Was schon installiert ist, bleibt. Prüfe neu, um weiterzumachen.",
     "band.failed": "Das hat nicht geklappt",
-    "band.failed.detail": "Einzelheiten stehen im Protokoll"
+    "band.failed.detail": "Einzelheiten stehen im Protokoll",
+    "band.picture": "Ein Flugzeug aus Blöcken über einer Landschaft"
   }
 }

@@ -156,6 +156,8 @@ const el = {
   logBox: document.getElementById('logBox')
 };
 
+const stage = window.makeStage(document.getElementById('stage'));
+
 function t(key, vars = {}) {
   const template = state.i18n.messages[key];
   const raw = typeof template === 'string' ? template : key;
@@ -951,6 +953,19 @@ function syncBand() {
   el.planView.hidden = !showsPlan;
   document.body.dataset.phase = phase;
   document.body.dataset.stage = viewModel.stageSize(document.body.dataset.tab, phase);
+  syncStage();
+}
+
+function syncStage() {
+  const phase = getPhase();
+  stage.set({
+    type: viewModel.planeType(state.selectedProfileId),
+    theme: theme.current(),
+    mode: { checking: 'check', installing: 'install', paused: 'install' }[phase] || 'fly',
+    progress: state.progress,
+    // Nobody watches it in the background, and X-Plane may need the graphics card.
+    still: phase === 'paused' || !document.hasFocus()
+  });
 }
 
 function showTab(tab) {
@@ -2279,7 +2294,12 @@ function wireEvents() {
   });
 
   el.btnTheme.addEventListener('click', theme.toggle);
-  window.addEventListener('themechange', syncThemeButton);
+  window.addEventListener('themechange', () => {
+    syncThemeButton();
+    syncStage();
+  });
+  window.addEventListener('focus', syncStage);
+  window.addEventListener('blur', syncStage);
   el.btnCheckAppUpdate.addEventListener('click', () => {
     void onCheckAppUpdate();
   });

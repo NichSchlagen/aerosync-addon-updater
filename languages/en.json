@@ -233,6 +233,7 @@
     "band.cancelled": "Installation cancelled",
     "band.cancelled.detail": "Installed files stay. Check again to continue.",
     "band.failed": "That did not work",
-    "band.failed.detail": "The log has the details"
+    "band.failed.detail": "The log has the details",
+    "band.picture": "An aircraft made of blocks above a landscape"
   }
 }

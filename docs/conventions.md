@@ -109,6 +109,7 @@ src/index.html          The page
 src/renderer.js         Everything the page does: state, check, install, texts
 src/view-model.js       What the page shows, decided without the page
 src/theme.js            Dark and light
+src/stage.js            The aircraft on the 3D stage
 src/dialogs.js          Questions and messages inside the window
 src/styles.css          How it looks
 src/fonts/              Barlow and Montserrat, with their licences
