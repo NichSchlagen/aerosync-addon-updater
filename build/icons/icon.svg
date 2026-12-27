@@ -1,0 +1,5 @@
+<!-- The source of icon.png, icon.ico and linux/*.png. Export those again after a change here. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect fill="#0d6efd" width="512" height="512" rx="56"/>
+  <path fill="#fff" d="M256 36l62.5 140L256 141l-62.5 35zM256 176l83.2 46.3L440 448h-94l-90-150-90 150H72l100.8-225.7z"/>
+</svg>

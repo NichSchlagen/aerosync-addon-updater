@@ -123,7 +123,7 @@ lib/logger.js           The log, with credentials redacted
 languages/              The strings, one file per language (D3)
 scripts/                The smoke test, the UI test and the vulnerability check
 test/                   Unit tests, run by node:test
-build/icons/            The app icons
+build/icons/            The app icons, all exported from `icon.svg`
 docs/                   Conventions and decisions
 ```
 

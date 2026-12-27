@@ -161,6 +161,10 @@ const test = (name, run) => tests.push({ name, run });
 
 const DONE = { updated: 680, deleted: 20, total: 700, snapshotType: 'release', snapshotNumber: 124 };
 
+test('the logo loads', async () => {
+  assert.equal(await ui.run("document.querySelector('.word img').naturalWidth > 0"), true);
+});
+
 test('deleting a profile asks first', async () => {
   await ui.run('btnDeleteProfile.click()');
   assert.equal(await ui.run('dialogs.isOpen()'), true);
