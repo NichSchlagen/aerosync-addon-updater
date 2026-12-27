@@ -2,6 +2,13 @@
   "name": "aerosync-addon-updater",
   "version": "2.1.3",
   "description": "Desktop updater for X-Plane add-ons with support for X-Updater and iniBuilds",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NichSchlagen/aerosync-addon-updater.git"
+  },
+  "bugs": "https://github.com/NichSchlagen/aerosync-addon-updater/issues",
+  "homepage": "https://github.com/NichSchlagen/aerosync-addon-updater#readme",
   "main": "main.js",
   "private": true,
   "engines": {
