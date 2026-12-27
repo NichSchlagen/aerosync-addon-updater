@@ -16,6 +16,9 @@ its channel and its login. From then on you check for updates, see what would ch
 install it. It is a side project, written by one person, and not connected to X-Updater,
 iniBuilds or Laminar Research.
 
+> **iniBuilds aircraft cannot be updated at the moment.** iniBuilds has changed its sign-in, and
+> AeroSync cannot sign in any more. Please use iniManager for them. X-Updater is not affected.
+
 The interface is in English and German. Versions are semantic, and the
 [changelog](CHANGELOG.md) says what each release moved.
 
