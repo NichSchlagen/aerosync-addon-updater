@@ -41,6 +41,7 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
 - `lib/logger.js`: structured logger with auto-redaction of sensitive keys.
 - `languages/en.json`, `languages/de.json`: UI strings.
 - `.github/workflows/build-packages.yml`: release builds and artifact upload.
+- `CONTRIBUTING.md`: commits, changelog, checks and releases. It applies to coding agents too.
 - `docs/`: end-user and contributor documentation.
 - `docs/inibuilds-renderer-api-analysis.md`: reverse-engineering notes on the iniBuilds/iniManager API (reference doc).
 

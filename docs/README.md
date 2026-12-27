@@ -9,7 +9,6 @@ This folder contains complete documentation for users and contributors.
 - [How The Update Engine Works](./update-engine.md)
 - [iniManager Renderer API Analysis](./inibuilds-renderer-api-analysis.md)
 - [Data, Storage, and Security](./data-and-security.md)
-- [CI/CD and Release Flow](./ci-release.md)
 - [Troubleshooting](./troubleshooting.md)
 
 ## Quick Start
@@ -28,4 +27,3 @@ These docs describe the current Electron implementation in this repository:
 - Update planning and installation behavior
 - Credentials and language handling
 - App update checker behavior and limitations
-- Build and release automation

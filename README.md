@@ -11,7 +11,6 @@ Full documentation is available in [`docs/`](./docs/README.md):
 - User Guide
 - Update Engine internals
 - Data, storage, and security
-- CI/CD release flow
 - Troubleshooting
 
 ## What This App Does
@@ -190,7 +189,9 @@ AEROSYNC_LANG_DIR=/path/to/your/languages npm start
 }
 ```
 
-## Contributing Translations
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains commits, the changelog, the checks and how a release is made.
 
 New languages are very welcome.
 If you add or improve a translation, please open a Pull Request on GitHub and include the new `languages/<code>.json` file.
