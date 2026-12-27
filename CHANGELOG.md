@@ -12,6 +12,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 ### Fixed
 
 - *Roll back* also restores files that belong to an add-on package in a subfolder of the aircraft. Until now they stayed on the new version. Backups made before this fix still miss them.
+- When you change the folder of an aircraft after a check, AeroSync asks for a new check. Until now *Install* still wrote to the old folder, and *Roll back* could not undo that.
 
 ## [3.0.0] - 2026-12-27
 

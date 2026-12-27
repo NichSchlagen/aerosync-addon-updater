@@ -1911,7 +1911,12 @@ async function onRollbackLastInstall() {
 
 async function onSaveProfileClicked() {
   try {
+    const before = getSelectedProfile()?.productDir;
     await saveProfile();
+    if (state.currentPlan && getSelectedProfile().productDir !== before) {
+      clearPlan();
+      syncActionButtons();
+    }
   } catch (error) {
     log(t('log.saveError', { message: error.message }));
     tell('alert.saveFailed', { message: error.message });

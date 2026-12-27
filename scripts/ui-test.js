@@ -299,6 +299,16 @@ test('unsaved settings are not lost silently', async () => {
   await ui.until("profileName.value === 'Second Aircraft'");
 });
 
+test('another folder needs another check', async () => {
+  await ui.check();
+  await ui.run("profileName.value = 'New name'; btnSaveProfile.click()");
+  await ui.until("selectedProfileName.textContent === 'New name'");
+  assert.equal(await ui.run('document.body.dataset.phase'), 'plan');
+  await ui.run("productDir.value = 'D:\\\\Elsewhere'; btnSaveProfile.click()");
+  await ui.until("selectedProfileDir.textContent === 'D:\\\\Elsewhere'");
+  assert.equal(await ui.run('document.body.dataset.phase'), 'idle');
+});
+
 test('a check and an installation leave no unsaved settings', async () => {
   await ui.startInstall();
   await ui.finishInstall(DONE);
