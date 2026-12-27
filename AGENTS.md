@@ -19,7 +19,7 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
 - Language: JavaScript (CommonJS), no TypeScript.
 - Runtime: Node.js 20+, Electron 40.
 - Build: `electron-builder`.
-- No automated test suite currently exists in this repository.
+- Tests: `make check` is the gate. It runs the tests in `test/`, starts the app in a hidden window and builds the unpacked app. The engines have no automated tests.
 
 ## Coding-Agent Reality
 - Coding agents can run command-line checks and static validation.
@@ -121,11 +121,8 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
 - For new controls, verify disabled behavior during running check/install operations.
 
 ## Validation Before Completion (Required Checklist)
-1. Validate JSON files:
-   - `languages/en.json`
-   - `languages/de.json`
-2. Confirm basic runtime flow without build/runtime errors (best effort):
-   - app starts (`npm start` or `npm run start:linux`), if environment permits.
+1. `make check` passes. It covers the language files, the app start and the build.
+2. Look at the change in the running app (`npm start` or `npm run start:linux`), if environment permits.
 3. Manual smoke checks (minimum, maintainer-run):
    - save/load/delete profiles.
    - run check flow with a valid profile.
