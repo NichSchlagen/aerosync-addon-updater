@@ -1,0 +1,242 @@
+'use strict';
+
+/*
+ * Clicks through the real page with the real preload in a hidden window. The main process is
+ * replaced by the answers below, so no server, no login and no files are involved.
+ *
+ * `npm run test:ui -- <text>` runs only the tests with that text in their name.
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { app, BrowserWindow, ipcMain } = require('electron');
+
+const ROOT = path.join(__dirname, '..');
+const PAGE = path.join(ROOT, 'src/index.html');
+const TIMEOUT_MS = 5000;
+setTimeout(() => {
+  console.error('FAIL the page hangs');
+  app.exit(1);
+}, 120000).unref();
+
+app.commandLine.appendSwitch('disable-dev-shm-usage');
+app.commandLine.appendSwitch('disable-gpu');
+// Windows keeps the files open until the process is gone, so the next run clears the folder.
+const userData = path.join(os.tmpdir(), 'aerosync-ui-test');
+fs.rmSync(userData, { recursive: true, force: true });
+app.setPath('userData', userData);
+
+const PROFILE = {
+  host: 'https://update.x-plane.org', provider: 'xupdater', channel: 'release', packageVersion: 120,
+  ignoreList: ['liveries/'], rememberAuth: true, login: 'me', licenseKey: 'key', password: '',
+  inibuildsProductId: 0, inibuildsProductName: '', inibuildsActivationKey: ''
+};
+const PROFILES = [
+  { ...PROFILE, id: 'one', name: 'First Aircraft', productDir: 'D:\\X-Plane 12\\Aircraft\\First' },
+  { ...PROFILE, id: 'two', name: 'Second Aircraft', productDir: 'D:\\X-Plane 12\\Aircraft\\Second' },
+  {
+    ...PROFILE, id: 'ini', name: 'iniBuilds Aircraft', productDir: 'D:\\X-Plane 12', provider: 'inibuilds',
+    host: 'https://manager.inibuilds.com', licenseKey: '', password: 'pw', inibuildsProductId: 7, inibuildsProductName: 'A300 XPlane'
+  }
+];
+const ACTIONS = Array.from({ length: 700 }, (_, i) => ({
+  type: i < 20 ? 'delete' : 'update',
+  packageName: i % 3 ? 'Base' : 'Sounds',
+  relativePath: `objects/part_${i % 9}/file_${String(i).padStart(3, '0')}.png`,
+  compressedSize: i < 20 ? 0 : 1000 * i,
+  realSize: i < 20 ? 0 : 1500 * i
+}));
+
+function plan(profile) {
+  const isIniBuilds = profile.provider === 'inibuilds';
+  return {
+    planId: 'plan-1',
+    summary: {
+      snapshotType: isIniBuilds ? 'inibuilds' : 'release', snapshotNumber: 124, fileCount: 700, deleteCount: 20,
+      downloadSize: 5e8, downloadSizeKnown: 5e8, downloadSizeEstimatedMax: 5e8, downloadSizeUnknownCount: 0, diskSize: 9e8
+    },
+    actions: ACTIONS,
+    warnings: ['One optional package was not detected.'],
+    optionalPackages: isIniBuilds ? [] : [
+      { id: 'cabin', name: 'High-resolution cabin', detected: true, defaultAction: 'install', selectedAction: 'install' },
+      { id: 'sounds', name: 'Extra sounds', detected: false, defaultAction: 'ignore', selectedAction: 'ignore' }
+    ],
+    inibuildsProducts: isIniBuilds ? [{ id: 7, name: 'A300 XPlane', activationKey: 'AAAA-BBBB' }] : []
+  };
+}
+
+let win;
+const ui = {
+  calls: [],
+  profiles: [],
+  failures: new Map(),
+  install: null,
+
+  run: (js) => win.webContents.executeJavaScript(js),
+  async until(js) {
+    const end = Date.now() + TIMEOUT_MS;
+    while (!(await ui.run(js))) {
+      assert.ok(Date.now() < end, `timed out waiting for ${js}`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  },
+  async size(width, height) {
+    win.webContents.enableDeviceEmulation({
+      screenPosition: 'desktop', screenSize: { width, height }, viewSize: { width, height },
+      viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 1, scale: 1
+    });
+    await ui.until(`innerWidth === ${width} && innerHeight === ${height}`);
+  },
+  async send(channel, data) {
+    win.webContents.send(channel, data);
+    await ui.run('new Promise((resolve) => setTimeout(resolve, 50))');
+  },
+  menu: (action) => ui.send('menu:action', { action }),
+  progress: (data) => ui.send('updates:progress', data),
+  called: (channel) => ui.calls.filter((call) => call.channel === channel),
+  failNext: (channel, message) => ui.failures.set(channel, message),
+  async check() {
+    await ui.run('btnCheck.click()');
+    await ui.until('!btnInstall.disabled');
+  },
+  async startInstall() {
+    await ui.check();
+    await ui.run('btnInstall.click()');
+    await ui.until('!btnPause.disabled');
+  },
+  async finishInstall(result) {
+    ui.install.resolve(result);
+    await ui.until('btnPause.disabled');
+  }
+};
+
+const answers = {
+  'profiles:list': () => ui.profiles,
+  'profiles:save': (profile) => {
+    const saved = { ...profile, id: profile.id || 'new' };
+    const at = ui.profiles.findIndex((item) => item.id === saved.id);
+    ui.profiles = at < 0 ? [...ui.profiles, saved] : ui.profiles.with(at, saved);
+    return { profile: saved, allProfiles: ui.profiles };
+  },
+  'profiles:delete': (id) => (ui.profiles = ui.profiles.filter((item) => item.id !== id)),
+  'i18n:list': () => ({ directory: '', languages: ['de', 'en'].map((code) => language(code).meta) }),
+  'i18n:load': ({ code }) => ({ ...language(code).meta, messages: language(code).messages }),
+  'app:get-version': () => '2.2.0',
+  'app:update-check': () => ({ status: 'available', currentVersion: '2.2.0', latestVersion: '2.3.0', releaseUrl: 'https://example.com', releaseBodyHtml: '<h2>New</h2>' }),
+  'updates:check': ({ profileId }) => plan(ui.profiles.find((item) => item.id === profileId)),
+  'updates:install': () => new Promise((resolve, reject) => {
+    ui.install = { resolve, reject };
+  }),
+  'updates:rollback-info': () => ({ available: true }),
+  'updates:rollback-last': () => ({ restored: 3, removed: 1, sourceSnapshotNumber: 118 })
+};
+const language = (code) => JSON.parse(fs.readFileSync(path.join(ROOT, `languages/${code}.json`), 'utf8'));
+
+function answer(channel) {
+  ipcMain.handle(channel, (_event, payload) => {
+    ui.calls.push({ channel, payload });
+    if (ui.failures.has(channel)) {
+      const message = ui.failures.get(channel);
+      ui.failures.delete(channel);
+      throw new Error(message);
+    }
+    return answers[channel]?.(payload);
+  });
+}
+
+const tests = [];
+const test = (name, run) => tests.push({ name, run });
+
+const DONE = { updated: 680, deleted: 20, total: 700, snapshotType: 'release', snapshotNumber: 124 };
+
+test('deleting a profile asks first', async () => {
+  await ui.run('btnDeleteProfile.click()');
+  assert.equal(await ui.run('dialogs.isOpen()'), true);
+  await ui.run('askNo.click()');
+  assert.equal(await ui.run('dialogs.isOpen()'), false);
+  assert.equal(ui.called('profiles:delete').length, 0);
+
+  await ui.run('btnDeleteProfile.click()');
+  await ui.run('askYes.click()');
+  await ui.until('state.profiles.length === 2');
+  assert.deepEqual(ui.called('profiles:delete').map((call) => call.payload), ['one']);
+});
+
+test('the question closes when the installation ends', async () => {
+  await ui.startInstall();
+  await ui.menu('updates:cancel');
+  assert.equal(await ui.run('dialogs.isOpen()'), true);
+  await ui.finishInstall(DONE);
+  assert.equal(await ui.run('dialogs.isOpen()'), false);
+  assert.equal(ui.called('updates:cancel').length, 0);
+});
+
+test('Escape closes only the dialog', async () => {
+  await ui.startInstall();
+  await ui.menu('updates:cancel');
+  await ui.menu('updates:cancel');
+  assert.equal(await ui.run('dialogs.isOpen()'), false);
+
+  await ui.menu('updates:cancel');
+  // What the page handles does not reach the native menu.
+  assert.equal(await ui.run(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`), false);
+  assert.equal(await ui.run('dialogs.isOpen()'), false);
+  assert.equal(ui.called('updates:cancel').length, 0);
+});
+
+test('a failed installation says why', async () => {
+  await ui.startInstall();
+  ui.install.reject(new Error('Disk is full'));
+  await ui.until('dialogs.isOpen()');
+  assert.match(await ui.run('askText.textContent'), /Disk is full/);
+});
+
+app.whenReady().then(async () => {
+  fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8')
+    .matchAll(/invoke\('([^']+)'/g)
+    .forEach(([, channel]) => answer(channel));
+
+  win = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(ROOT, 'preload.js'), contextIsolation: true, nodeIntegration: false,
+      backgroundThrottling: false, disableDialogs: true
+    }
+  });
+  const errors = [];
+  win.webContents.on('console-message', (event) => {
+    if (event.level === 'error') {
+      errors.push(event.message);
+    }
+  });
+
+  const wanted = tests.filter(({ name }) => name.includes(process.argv.slice(2).filter((arg) => !arg.startsWith('-') && !arg.endsWith('.js')).join(' ')));
+  let failed = 0;
+  for (const { name, run } of wanted) {
+    Object.assign(ui, { calls: [], failures: new Map(), install: null, profiles: PROFILES.map((item) => ({ ...item })) });
+    errors.length = 0;
+    try {
+      await win.webContents.session.clearStorageData();
+      await win.loadFile(PAGE);
+      await ui.size(1320, 880);
+      await ui.until(`document.readyState === 'complete' && logBox.textContent !== ''`);
+      await run();
+      assert.deepEqual(errors, [], 'errors in the page');
+      console.log(`ok   ${name}`);
+    } catch (error) {
+      failed += 1;
+      console.error(`FAIL ${name}\n${error.stack}\n${errors.join('\n')}`);
+    }
+  }
+
+  win.destroy();
+  if (failed === 0) {
+    console.log(`UI_OK ${wanted.length}`);
+  }
+  app.exit(failed === 0 && wanted.length > 0 ? 0 : 1);
+}).catch((error) => {
+  console.error(error);
+  app.exit(1);
+});

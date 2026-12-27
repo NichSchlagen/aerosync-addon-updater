@@ -14,13 +14,15 @@ test('both languages have the same keys', () => {
 });
 
 test('every key used in the page exists', () => {
+  const known = new Set(keysIn('en'));
+  // Keys also travel through helpers and tables, so every string that looks like one counts.
+  const groups = [...new Set([...known].map((key) => key.split('.')[0]))].join('|');
   const scripts = fs.readdirSync(path.join(ROOT, 'src')).filter((file) => file.endsWith('.js'));
   const used = [
-    ...scripts.flatMap((file) => [...read(`src/${file}`).matchAll(/\bt\(\s*'([^']+)'/g)]),
+    ...scripts.flatMap((file) => [...read(`src/${file}`).matchAll(new RegExp(`'((?:${groups})\\.[\\w.]+)'`, 'g'))]),
     ...read('src/index.html').matchAll(/data-i18n[\w-]*="([^"]+)"/g)
   ].map((match) => match[1]);
 
   assert.ok(used.length > 0);
-  const known = new Set(keysIn('en'));
   assert.deepEqual([...new Set(used)].filter((key) => !known.has(key)), []);
 });

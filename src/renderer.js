@@ -92,9 +92,7 @@ const el = {
   btnNewProfile: document.getElementById('btnNewProfile'),
   btnDeleteProfile: document.getElementById('btnDeleteProfile'),
   btnCheckAppUpdate: document.getElementById('btnCheckAppUpdate'),
-  releaseNotesDialog: document.querySelector('.release-notes-dialog'),
   releaseNotesModal: document.getElementById('releaseNotesModal'),
-  releaseNotesBackdrop: document.getElementById('releaseNotesBackdrop'),
   releaseNotesTitle: document.getElementById('releaseNotesTitle'),
   releaseNotesMeta: document.getElementById('releaseNotesMeta'),
   releaseNotesContent: document.getElementById('releaseNotesContent'),
@@ -145,6 +143,20 @@ function t(key, vars = {}) {
   return Object.entries(vars).reduce((acc, [name, value]) => {
     return acc.replaceAll(`{${name}}`, String(value));
   }, raw);
+}
+
+// The first line of a message is its title.
+function splitMessage(key, vars) {
+  const [title, ...text] = t(key, vars).split('\n');
+  return { title: title.replace(/:$/, ''), text: text.join('\n') };
+}
+
+function tell(key, vars) {
+  void dialogs.tell(splitMessage(key, vars));
+}
+
+function ask(key, vars, yes, no) {
+  return dialogs.ask({ ...splitMessage(key, vars), yes: t(yes), no: t(no) });
 }
 
 function formatVersionLabel(version) {
@@ -252,22 +264,6 @@ function buildReleaseNotesHtml(result) {
   return `<pre><code>${escapeHtml(markdown)}</code></pre>`;
 }
 
-function closeReleaseNotesModal() {
-  if (!el.releaseNotesModal) {
-    return;
-  }
-
-  el.releaseNotesModal.hidden = true;
-}
-
-function openReleaseNotesModal() {
-  if (!el.releaseNotesModal) {
-    return;
-  }
-
-  el.releaseNotesModal.hidden = false;
-}
-
 function renderReleaseNotesModal(result) {
   if (!el.releaseNotesContent || !el.releaseNotesMeta || !el.btnOpenReleaseNotesPage) {
     return;
@@ -279,10 +275,6 @@ function renderReleaseNotesModal(result) {
   const current = formatVersionLabel(result.currentVersion || '');
   const published = formatPublishedAt(result.publishedAt);
   const hasNewVersion = String(result.status || '').trim().toLowerCase() === 'available';
-
-  if (el.releaseNotesDialog) {
-    el.releaseNotesDialog.classList.toggle('is-update-available', hasNewVersion);
-  }
 
   if (el.releaseNotesTitle) {
     el.releaseNotesTitle.textContent = hasNewVersion
@@ -1722,7 +1714,7 @@ async function onCheckUpdates() {
   } catch (error) {
     setStatus(t('status.checkError'));
     log(t('log.error', { message: error.message }));
-    window.alert(t('alert.checkFailed', { message: error.message }));
+    tell('alert.checkFailed', { message: error.message });
   } finally {
     state.checkRunning = false;
     syncActionButtons();
@@ -1731,7 +1723,7 @@ async function onCheckUpdates() {
 
 async function onInstallUpdates() {
   if (!state.currentPlan) {
-    window.alert(t('alert.noPlan'));
+    tell('alert.noPlan');
     return;
   }
 
@@ -1751,6 +1743,8 @@ async function onInstallUpdates() {
       profileId: state.currentPlan.profileId,
       planId: state.currentPlan.planId
     });
+    // The question whether to cancel has no point any more.
+    dialogs.close();
 
     if (result && result.cancelled) {
       el.progressLabel.textContent = t('progress.cancelled');
@@ -1783,23 +1777,12 @@ async function onInstallUpdates() {
         }
         el.packageVersion.value = newSnapshotNumber;
       }
-
-      window.alert(t('alert.installCompleted', {
-        updated: result.updated,
-        deleted: result.deleted,
-        type: result.snapshotType,
-        number: result.snapshotNumber
-      }));
-    } else {
-      window.alert(t('alert.installCompletedNoSnapshot', {
-        updated: result.updated,
-        deleted: result.deleted
-      }));
     }
 
     state.currentPlan = null;
     await refreshRollbackInfo();
   } catch (error) {
+    dialogs.close();
     const msg = String(error && error.message ? error.message : error);
     if (/cancelled by user|abgebrochen/i.test(msg)) {
       el.progressLabel.textContent = t('progress.cancelled');
@@ -1812,7 +1795,7 @@ async function onInstallUpdates() {
     } else {
       setStatus(t('status.installError'));
       log(t('log.installError', { message: msg }));
-      window.alert(t('alert.installFailed', { message: msg }));
+      tell('alert.installFailed', { message: msg });
     }
   } finally {
     state.installRunning = false;
@@ -1844,7 +1827,7 @@ async function onTogglePauseInstall() {
     }
   } catch (error) {
     log(t('log.pauseError', { message: error.message }));
-    window.alert(t('alert.pauseFailed', { message: error.message }));
+    tell('alert.pauseFailed', { message: error.message });
   } finally {
     syncActionButtons();
   }
@@ -1871,7 +1854,7 @@ async function onCheckAppUpdate() {
         current: result.currentVersion
       }));
       renderReleaseNotesModal(result);
-      openReleaseNotesModal();
+      el.releaseNotesModal.showModal();
 
       return;
     }
@@ -1883,7 +1866,7 @@ async function onCheckAppUpdate() {
   } catch (error) {
     setStatus(t('status.appUpdateError'));
     log(t('log.appUpdateError', { message: error.message }));
-    window.alert(t('alert.appUpdateFailed', { message: error.message }));
+    tell('alert.appUpdateFailed', { message: error.message });
   } finally {
     state.appUpdateRunning = false;
     syncActionButtons();
@@ -1913,12 +1896,12 @@ async function onRollbackLastInstall() {
   }
 
   if (!state.rollbackAvailable) {
-    window.alert(t('alert.rollbackUnavailable'));
+    tell('alert.rollbackUnavailable');
     return;
   }
 
-  const yes = window.confirm(t('confirm.rollbackInstall', { name: selected.name }));
-  if (!yes) {
+  const yes = await ask('confirm.rollbackInstall', { name: selected.name }, 'btn.rollback', 'btn.keep');
+  if (!yes || state.installRunning || state.checkRunning || state.rollbackRunning) {
     return;
   }
 
@@ -1954,25 +1937,11 @@ async function onRollbackLastInstall() {
     }));
     log(t('log.runCheckAgain'));
 
-    const provider = normalizeProvider(selected.provider || el.provider.value, 'xupdater');
-    const isIniBuilds = provider === 'inibuilds';
-    if (isIniBuilds) {
-      window.alert(t('alert.rollbackCompletedNoSnapshot', {
-        restored: Number(result.restored || 0),
-        removed: Number(result.removed || 0)
-      }));
-    } else {
-      window.alert(t('alert.rollbackCompleted', {
-        restored: Number(result.restored || 0),
-        removed: Number(result.removed || 0),
-        number: Number(result.sourceSnapshotNumber || 0)
-      }));
-    }
   } catch (error) {
     const message = String(error && error.message ? error.message : error);
     setStatus(t('status.rollbackError'));
     log(t('log.rollbackError', { message }));
-    window.alert(t('alert.rollbackFailed', { message }));
+    tell('alert.rollbackFailed', { message });
   } finally {
     state.rollbackRunning = false;
     await refreshRollbackInfo(selected.id);
@@ -1985,7 +1954,7 @@ async function onSaveProfileClicked() {
     await saveProfile();
   } catch (error) {
     log(t('log.saveError', { message: error.message }));
-    window.alert(t('alert.saveFailed', { message: error.message }));
+    tell('alert.saveFailed', { message: error.message });
   }
 }
 
@@ -1995,8 +1964,8 @@ async function onDeleteProfileClicked() {
     return;
   }
 
-  const yes = window.confirm(t('confirm.deleteProfile', { name: selected.name }));
-  if (!yes) {
+  const yes = await ask('confirm.deleteProfile', { name: selected.name }, 'btn.deleteProfile', 'btn.keep');
+  if (!yes || state.installRunning || state.checkRunning || state.rollbackRunning) {
     return;
   }
 
@@ -2013,7 +1982,7 @@ async function onDeleteProfileClicked() {
     setStatus(t('status.profileDeleted'));
   } catch (error) {
     log(t('log.deleteError', { message: error.message }));
-    window.alert(t('alert.deleteFailed', { message: error.message }));
+    tell('alert.deleteFailed', { message: error.message });
   }
 }
 
@@ -2025,7 +1994,7 @@ async function onPickDirectoryClicked() {
     }
   } catch (error) {
     log(t('log.pickDirError', { message: error.message }));
-    window.alert(t('alert.pickDirFailed', { message: error.message }));
+    tell('alert.pickDirFailed', { message: error.message });
   }
 }
 
@@ -2045,7 +2014,7 @@ async function onOpenSelectedProfileDirectory() {
     await window.aeroApi.openPath(targetPath);
   } catch (error) {
     log(t('log.openPathError', { message: error.message }));
-    window.alert(t('alert.openPathFailed', { message: error.message }));
+    tell('alert.openPathFailed', { message: error.message });
   }
 }
 
@@ -2105,7 +2074,7 @@ function buildDiagnosticsExportPayload() {
 async function onExportProfilesFromMenu() {
   try {
     if (!Array.isArray(state.profiles) || state.profiles.length === 0) {
-      window.alert(t('alert.noProfilesToExport'));
+      tell('alert.noProfilesToExport');
       return;
     }
 
@@ -2118,7 +2087,7 @@ async function onExportProfilesFromMenu() {
     log(t('log.profilesExported', { count: result.count, path: result.path }));
   } catch (error) {
     log(t('log.profilesExportError', { message: error.message }));
-    window.alert(t('alert.profilesExportFailed', { message: error.message }));
+    tell('alert.profilesExportFailed', { message: error.message });
   }
 }
 
@@ -2167,7 +2136,7 @@ async function onImportProfilesFromMenu() {
     }
   } catch (error) {
     log(t('log.profilesImportError', { message: error.message }));
-    window.alert(t('alert.profilesImportFailed', { message: error.message }));
+    tell('alert.profilesImportFailed', { message: error.message });
   }
 }
 
@@ -2183,11 +2152,19 @@ async function onExportDiagnosticsFromMenu() {
     log(t('log.diagnosticsExported', { path: result.path }));
   } catch (error) {
     log(t('log.diagnosticsExportError', { message: error.message }));
-    window.alert(t('alert.diagnosticsExportFailed', { message: error.message }));
+    tell('alert.diagnosticsExportFailed', { message: error.message });
   }
 }
 
 async function handleMenuAction(action) {
+  if (document.querySelector('dialog[open]')) {
+    // Escape is also the shortcut for cancelling the installation.
+    if (action === MENU_ACTIONS.UPDATES_CANCEL) {
+      dialogs.close();
+    }
+    return;
+  }
+
   switch (String(action || '')) {
     case MENU_ACTIONS.PROFILE_NEW:
       onCreateNewProfile();
@@ -2238,8 +2215,8 @@ async function onCancelInstall() {
     return;
   }
 
-  const yes = window.confirm(t('confirm.cancelInstall'));
-  if (!yes) {
+  const yes = await ask('confirm.cancelInstall', {}, 'btn.cancelInstall', 'btn.continueInstall');
+  if (!yes || !state.installRunning) {
     return;
   }
 
@@ -2253,7 +2230,7 @@ async function onCancelInstall() {
     log(t('log.cancelRequested'));
   } catch (error) {
     log(t('log.cancelError', { message: error.message }));
-    window.alert(t('alert.cancelFailed', { message: error.message }));
+    tell('alert.cancelFailed', { message: error.message });
   }
 }
 
@@ -2354,7 +2331,7 @@ function wireEvents() {
         log(t('log.copiedToClipboard'));
       } catch {
         // Fallback: show value so user can copy manually.
-        window.prompt(t('prompt.copyManual'), value);
+        void dialogs.tell({ title: t('prompt.copyManual'), value });
       }
     });
   }
@@ -2363,19 +2340,16 @@ function wireEvents() {
     try {
       await loadAndApplyLanguage(el.languageSelect.value);
     } catch (error) {
-      window.alert(t('alert.i18nLoadFailed', { message: error.message }));
+      tell('alert.i18nLoadFailed', { message: error.message });
     }
   });
 
   el.btnCheckAppUpdate.addEventListener('click', () => {
     void onCheckAppUpdate();
   });
-  if (el.btnCloseReleaseNotes) {
-    el.btnCloseReleaseNotes.addEventListener('click', closeReleaseNotesModal);
-  }
-  if (el.releaseNotesBackdrop) {
-    el.releaseNotesBackdrop.addEventListener('click', closeReleaseNotesModal);
-  }
+  el.btnCloseReleaseNotes.addEventListener('click', () => {
+    el.releaseNotesModal.close();
+  });
   if (el.btnOpenReleaseNotesPage) {
     el.btnOpenReleaseNotesPage.addEventListener('click', async () => {
       if (!state.releaseNotesUrl) {
@@ -2385,15 +2359,10 @@ function wireEvents() {
       try {
         await window.aeroApi.openExternalUrl(state.releaseNotesUrl);
       } catch (error) {
-        window.alert(t('alert.openReleasePageFailed', { message: error.message }));
+        tell('alert.openReleasePageFailed', { message: error.message });
       }
     });
   }
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && el.releaseNotesModal && !el.releaseNotesModal.hidden) {
-      closeReleaseNotesModal();
-    }
-  });
   el.btnCheck.addEventListener('click', () => {
     void onCheckUpdates();
   });
@@ -2456,13 +2425,11 @@ function wireEvents() {
 
 async function init() {
   wireEvents();
-  closeReleaseNotesModal();
-  state.releaseNotesUrl = '';
   try {
     await initI18n();
   } catch (error) {
     const message = String(error && error.message ? error.message : error);
-    window.alert(`i18n init failed:\n${message}`);
+    await dialogs.tell({ title: 'i18n init failed', text: message });
   }
   try {
     const appVersion = await window.aeroApi.getAppVersion();
@@ -2484,8 +2451,9 @@ async function init() {
 
 init().catch((error) => {
   const message = String(error && error.message ? error.message : error);
-  const startupMessage = state.i18n.messages && Object.keys(state.i18n.messages).length > 0
-    ? t('alert.startupFailed', { message })
-    : `Startup error:\n${message}`;
-  window.alert(startupMessage);
+  if (Object.keys(state.i18n.messages).length > 0) {
+    tell('alert.startupFailed', { message });
+  } else {
+    dialogs.tell({ title: 'Startup error', text: message });
+  }
 });

@@ -12,6 +12,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 ### Changed
 
 - AeroSync runs on Electron 45.8, up from 41.5.
+- Questions and messages appear inside the window instead of in system message boxes.
 - The documentation moved from `docs/` to the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki), and *Help > User Guide* opens it there.
 - Releases come with `checksums.txt`, so a download can be checked.
 

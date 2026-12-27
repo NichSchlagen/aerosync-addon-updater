@@ -41,7 +41,7 @@ Settled, and re-opened only by a reason that has not already been weighed below.
 | Storage | JSON files in Electron's `userData` folder, written to a temporary file and renamed (`lib/atomic-file.js`) |
 | Credentials | Electron's `safeStorage` |
 | Translations | `languages/*.json`, English as the fallback ([D3](decisions/d03-strings-in-two-languages.md)) |
-| Tests | `node:test`, and a smoke test that starts the page in a hidden window |
+| Tests | `node:test`, a smoke test that starts the page in a hidden window, and a UI test that clicks through it |
 | Delivery | AppImage, deb and rpm, a Windows setup and a portable `.exe`, built by `electron-builder` and attached to a GitHub release |
 | User documentation | The wiki ([D6](decisions/d06-documentation-in-the-wiki.md)) |
 | Licence | MIT ([D1](decisions/d01-mit.md)) |
@@ -107,6 +107,7 @@ main.js                 Main process: window, menu, IPC handlers, app update che
 preload.js              The bridge the page uses (window.aeroApi)
 src/index.html          The page
 src/renderer.js         Everything the page does: state, check, install, texts
+src/dialogs.js          Questions and messages inside the window
 src/styles.css          How it looks
 lib/update-client.js    The X-Updater engine (D5)
 lib/inibuilds-client.js The iniBuilds engine (D5)
@@ -116,7 +117,7 @@ lib/atomic-file.js      Writing a file without leaving half of one
 lib/safe-json.js        Parsing JSON without throwing
 lib/logger.js           The log, with credentials redacted
 languages/              The strings, one file per language (D3)
-scripts/                The smoke test and the vulnerability check
+scripts/                The smoke test, the UI test and the vulnerability check
 test/                   Unit tests, run by node:test
 build/icons/            The app icons
 docs/                   Conventions and decisions
@@ -143,8 +144,8 @@ download, and nothing else.
 
 ## Quality gates
 
-- `make check` is the gate: ESLint, the unit tests, the smoke test and an unpacked build. CI
-  runs the same, plus `make vuln` over Electron and the runtime dependencies.
+- `make check` is the gate: ESLint, the unit tests, the smoke test, the UI test and an
+  unpacked build. CI runs the same, plus `make vuln` over Electron and the runtime dependencies.
 - The engines have no automated tests yet. A change to one is tried by hand with a real
   profile, and the pull request says with which provider: a normal update, a full reinstall, a
   check of every file, the ignore list, pause, resume and cancel, and undo.

@@ -97,7 +97,7 @@ name the pages your change makes wrong. They are updated with the release.
 $ make check
 ```
 
-That is the gate: ESLint, the unit tests, a start of the app in a hidden window, and an
+That is the gate: ESLint, the unit tests, a click through the app in a hidden window, and an
 unpacked build. CI runs the same checks, split across parallel jobs, and adds `make vuln`.
 `make help` lists every target.
 

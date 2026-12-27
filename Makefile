@@ -7,7 +7,7 @@
 
 .PHONY: help
 help: ## Show this help
-	@node -e "for (const line of require('fs').readFileSync('Makefile', 'utf8').split('\n')) { const m = line.match(/^([a-z]+):.*?## (.+)/); if (m) console.log('  ' + m[1].padEnd(10) + m[2]) }"
+	@node -e "for (const line of require('fs').readFileSync('Makefile', 'utf8').split('\n')) { const m = line.match(/^([a-z-]+):.*?## (.+)/); if (m) console.log('  ' + m[1].padEnd(10) + m[2]) }"
 
 ## --- build ---------------------------------------------------------------
 
@@ -30,7 +30,7 @@ clean: ## Remove build artefacts
 ## --- verify --------------------------------------------------------------
 
 .PHONY: check
-check: lint test smoke package ## Run every check CI runs, apart from vuln
+check: lint test smoke ui-test package ## Run every check CI runs, apart from vuln
 
 .PHONY: lint
 lint: ## Run ESLint
@@ -43,6 +43,10 @@ test: ## Run the unit tests
 .PHONY: smoke
 smoke: ## Start the app in a hidden window
 	npm run smoke
+
+.PHONY: ui-test
+ui-test: ## Click through the page in a hidden window, without a server
+	npm run test:ui
 
 # Only what ships: a finding in a build tool never reaches a user's machine, and failing on
 # those would teach people to ignore this check.

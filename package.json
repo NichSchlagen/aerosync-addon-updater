@@ -27,6 +27,7 @@
     "test": "node --test test/*.test.js",
     "smoke": "electron --no-sandbox scripts/smoke-test.js",
     "smoke:linux": "env -u ELECTRON_RUN_AS_NODE electron --no-sandbox scripts/smoke-test.js",
+    "test:ui": "electron --no-sandbox scripts/ui-test.js",
     "pack": "electron-builder --dir",
     "build:appimage": "electron-builder --linux AppImage",
     "build:win": "npm run build:win:setup && npm run build:win:portable",

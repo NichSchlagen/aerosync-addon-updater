@@ -81,7 +81,7 @@ $ make run
 ```
 
 ```console
-$ make check     # the gate: ESLint, tests, a start of the app, an unpacked build
+$ make check     # the gate: ESLint, tests, a click through the app, an unpacked build
 $ make help      # all targets
 ```
 

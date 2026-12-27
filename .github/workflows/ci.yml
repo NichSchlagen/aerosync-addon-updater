@@ -56,8 +56,8 @@ jobs:
         run: make test
 
       # The runner has no display, so the hidden window gets a virtual one.
-      - name: The app starts
-        run: xvfb-run --auto-servernum make smoke
+      - name: The app starts, and its page works
+        run: xvfb-run --auto-servernum make smoke ui-test
 
   package:
     name: Package
