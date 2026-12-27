@@ -6,7 +6,7 @@ const { ProfileStore } = require('./lib/profile-store');
 const { LanguageStore } = require('./lib/language-store');
 const { UpdateClient, UpdateHttpError } = require('./lib/update-client');
 const { IniBuildsClient } = require('./lib/inibuilds-client');
-const { findMissingSpace } = require('./lib/preflight');
+const { findMissingSpace, isXPlaneRunning } = require('./lib/preflight');
 const { parseJsonSafe } = require('./lib/safe-json');
 const { createLogger } = require('./lib/logger');
 
@@ -1050,7 +1050,7 @@ function registerIpcHandlers() {
       return null;
     });
 
-    return { missingSpace };
+    return { missingSpace, xplaneRunning: await isXPlaneRunning() };
   });
 
   ipcMain.handle('updates:install', async (event, request) => {

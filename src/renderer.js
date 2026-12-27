@@ -1703,7 +1703,7 @@ async function preflight(payload) {
   try {
     return await window.aeroApi.preflight(payload);
   } catch {
-    return { missingSpace: null };
+    return { missingSpace: null, xplaneRunning: null };
   } finally {
     state.preflightRunning = false;
     syncActionButtons();
@@ -1714,13 +1714,19 @@ async function preflight(payload) {
 }
 
 async function canInstall(plan) {
-  const { missingSpace } = await preflight({ profileId: plan.profileId, planId: plan.planId });
+  const { missingSpace, xplaneRunning } = await preflight({ profileId: plan.profileId, planId: plan.planId });
   if (!missingSpace) {
     log(t('log.spaceUnknown'));
   } else if (missingSpace.length > 0) {
     const missing = missingSpace.map(({ place, bytes }) => t('alert.noSpaceAt', { place, size: formatBytes(bytes) })).join(' ');
     log(t('log.error', { message: missing }));
     tell('alert.noSpace', { missing });
+    return false;
+  }
+
+  if (xplaneRunning === null) {
+    log(t('log.xplaneUnknown'));
+  } else if (xplaneRunning && !(await ask('confirm.xplaneRunning', {}, 'btn.installAnyway', 'btn.cancel'))) {
     return false;
   }
 
@@ -1898,7 +1904,13 @@ async function onRollbackLastInstall() {
     return;
   }
 
-  const yes = await ask('confirm.rollbackInstall', { name: selected.name }, 'btn.rollback', 'btn.keep');
+  const { xplaneRunning } = await preflight({ profileId: selected.id });
+  if (xplaneRunning === null) {
+    log(t('log.xplaneUnknown'));
+  }
+
+  const question = xplaneRunning ? 'confirm.rollbackRunning' : 'confirm.rollbackInstall';
+  const yes = await ask(question, { name: selected.name }, 'btn.rollback', 'btn.keep');
   if (!yes || isBusy()) {
     return;
   }

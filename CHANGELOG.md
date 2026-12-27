@@ -12,6 +12,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 ### Added
 
 - AeroSync checks the free disk space before an installation, including the backup, and does not start one that will not fit.
+- AeroSync warns before an installation or a rollback while X-Plane is running.
 
 ### Fixed
 

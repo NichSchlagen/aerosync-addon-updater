@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { findMissingSpace } = require('../lib/preflight');
+const { findMissingSpace, isXPlaneRunning } = require('../lib/preflight');
 
 const MB = 1024 * 1024;
 const PLACES = { productDir: path.resolve('/sim/plane'), dataDir: path.resolve('/home/data'), tempDir: path.resolve('/home/temp') };
@@ -84,4 +84,26 @@ test('the real disk', async (t) => {
   assert.deepEqual(await findMissingSpace({ ...places, plan: { actions: [update('a', 1)] } }), []);
   const [first] = await findMissingSpace({ ...places, plan: { actions: [update('a', 2 ** 40)] } });
   assert.equal(first.place, process.platform === 'win32' ? path.parse(dir).root.slice(0, 2) : places.productDir);
+});
+
+for (const [output, expected] of [
+  ['"X-Plane.exe","4242","Console","1","9.876.543 K"\r\n', true],
+  ['INFORMATION: Es werden keine Aufgaben mit den angegebenen Kriterien ausgeführt.\r\n', false],
+  ['systemd\nX-Plane-x86_64\nbash\n', true],
+  ['wineserver\nX-Plane.exe\n', true],
+  ['X-Plane 12 Installer\n', false],
+  ['"X-Plane 12 Installer.exe","4242","Console","1","50.000 K"\r\n', false],
+  ['', false]
+]) {
+  test(`X-Plane in ${JSON.stringify(output)}: ${expected}`, async () => {
+    assert.equal(await isXPlaneRunning(async () => output), expected);
+  });
+}
+
+test('no answer is not a no', async () => {
+  assert.equal(await isXPlaneRunning(async () => { throw new Error('timeout'); }), null);
+});
+
+test('this system can be asked', async () => {
+  assert.equal(typeof await isXPlaneRunning(), 'boolean');
 });

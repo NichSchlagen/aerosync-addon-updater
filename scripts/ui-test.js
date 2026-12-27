@@ -213,7 +213,7 @@ test('a failed installation says why', async () => {
 });
 
 test('too little space stops the installation and keeps the plan', async () => {
-  ui.preflight = { missingSpace: [{ place: 'D:', bytes: 2.1 * 1024 ** 3 }] };
+  ui.preflight = { missingSpace: [{ place: 'D:', bytes: 2.1 * 1024 ** 3 }], xplaneRunning: true };
   await ui.check();
   await ui.run('btnInstall.focus(); btnInstall.click()');
   await ui.until('dialogs.isOpen()');
@@ -236,6 +236,43 @@ test('a failed check before the installation does not stop it', async () => {
   ui.failNext('updates:preflight', 'no answer');
   await ui.startInstall();
   assert.match(await ui.run('logBox.textContent'), /free disk space/);
+  assert.match(await ui.run('logBox.textContent'), /whether X-Plane is running/);
+});
+
+test('a running X-Plane is a question, not a stop', async () => {
+  ui.preflight = { missingSpace: [], xplaneRunning: true };
+  await ui.check();
+  await ui.run('btnInstall.click()');
+  await ui.until('dialogs.isOpen()');
+  assert.equal(await ui.run('document.activeElement.id'), 'askNo');
+  await ui.run('askNo.click()');
+  assert.equal(await ui.run('document.body.dataset.phase'), 'plan');
+  assert.equal(ui.called('updates:install').length, 0);
+
+  await ui.run('btnInstall.click()');
+  await ui.until('dialogs.isOpen()');
+  await ui.run('askYes.click()');
+  await ui.until("document.body.dataset.phase === 'installing'");
+});
+
+test('a plan that is gone is not installed', async () => {
+  ui.preflight = { missingSpace: [], xplaneRunning: true };
+  await ui.check();
+  await ui.run('btnInstall.click()');
+  await ui.until('dialogs.isOpen()');
+  await ui.run('clearPlan(); askYes.click()');
+  await ui.run('new Promise((resolve) => setTimeout(resolve, 50))');
+  assert.equal(ui.called('updates:install').length, 0);
+});
+
+test('a rollback mentions a running X-Plane in its question', async () => {
+  ui.preflight = { missingSpace: [], xplaneRunning: true };
+  await ui.run('btnRollback.focus(); btnRollback.click()');
+  await ui.until('dialogs.isOpen()');
+  assert.match(await ui.run('askText.textContent'), /X-Plane is running/);
+  await ui.run('askNo.click()');
+  assert.equal(await ui.run('document.activeElement.id'), 'btnRollback');
+  assert.equal(ui.called('updates:rollback-last').length, 0);
 });
 
 // 1064x620 is what the page gets of the smallest window, without its title and menu bar.
@@ -443,6 +480,8 @@ test('a cancelled installation says what stays', async () => {
 
 test('a rollback is confirmed and reported', async () => {
   await ui.run('btnRollback.click()');
+  await ui.until('dialogs.isOpen()');
+  assert.doesNotMatch(await ui.run('askText.textContent'), /X-Plane/);
   await ui.run('askYes.click()');
   await ui.until("packageVersion.value === '118'");
   assert.equal(ui.called('updates:rollback-last').length, 1);
@@ -502,7 +541,7 @@ app.whenReady().then(async () => {
   const wanted = tests.filter(({ name }) => name.includes(process.argv.slice(2).filter((arg) => !arg.startsWith('-') && !arg.endsWith('.js')).join(' ')));
   let failed = 0;
   for (const { name, run } of wanted) {
-    Object.assign(ui, { calls: [], failures: new Map(), install: null, preflight: { missingSpace: [] }, profiles: PROFILES.map((item) => ({ ...item })) });
+    Object.assign(ui, { calls: [], failures: new Map(), install: null, preflight: { missingSpace: [], xplaneRunning: false }, profiles: PROFILES.map((item) => ({ ...item })) });
     errors.length = 0;
     try {
       await win.webContents.session.clearStorageData();
