@@ -17,6 +17,6 @@ jobs:
       - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: moderate
-          # npm lists Electron as a development dependency, but it is most of what
-          # ships. With the default scope, nothing here would ever be checked.
-          fail-on-scopes: runtime, development
+          # Only what ships. npm lists Electron as a development dependency, so this
+          # does not see it; `make vuln` in ci.yml checks it on every pull request.
+          fail-on-scopes: runtime
