@@ -96,7 +96,9 @@ app.whenReady().then(() => {
       webPreferences: {
         preload: path.join(ROOT, 'preload.js'),
         contextIsolation: true,
-        nodeIntegration: false
+        nodeIntegration: false,
+        // No IPC handlers here, so the renderer alerts at start-up; nobody can close that in a hidden window.
+        disableDialogs: true
       }
     });
   } catch (err) {
