@@ -23,6 +23,10 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 - The documentation moved from `docs/` to the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki), and *Help > User Guide* opens it there.
 - Releases come with `checksums.txt`, so a download can be checked.
 
+### Fixed
+
+- An update no longer deletes a file whose name only changed between upper and lower case. On Windows both names are the same file, so the aircraft lost it. If files are missing after an earlier update, *Check and repair everything* brings them back.
+
 ### Security
 
 - The new Electron fixes several vulnerabilities in 41.5, some of them of high severity.

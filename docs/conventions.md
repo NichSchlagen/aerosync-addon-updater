@@ -118,6 +118,7 @@ lib/inibuilds-client.js The iniBuilds engine (D5)
 lib/profile-store.js    Profiles and stored credentials
 lib/language-store.js   Loading and checking the language files
 lib/atomic-file.js      Writing a file without leaving half of one
+lib/kept-files.js       Telling a renamed file from a deleted one
 lib/safe-json.js        Parsing JSON without throwing
 lib/logger.js           The log, with credentials redacted
 languages/              The strings, one file per language (D3)
