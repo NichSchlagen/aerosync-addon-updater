@@ -91,7 +91,8 @@ const ui = {
   },
   async send(channel, data) {
     win.webContents.send(channel, data);
-    await ui.run('new Promise((resolve) => setTimeout(resolve, 50))');
+    // The page draws at most once per frame, and the frame may still be busy with a long list.
+    await ui.run('new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => setTimeout(resolve)), 20))');
   },
   menu: (action) => ui.send('menu:action', { action }),
   progress: (data) => ui.send('updates:progress', data),
@@ -108,16 +109,16 @@ const ui = {
   },
   async check() {
     await ui.run('btnCheck.click()');
-    await ui.until('!btnInstall.disabled');
+    await ui.until("document.body.dataset.phase === 'plan'");
   },
   async startInstall() {
     await ui.check();
     await ui.run('btnInstall.click()');
-    await ui.until('!btnPause.disabled');
+    await ui.until("document.body.dataset.phase === 'installing'");
   },
   async finishInstall(result) {
     ui.install.resolve(result);
-    await ui.until('btnPause.disabled');
+    await ui.until('!state.installRunning');
   }
 };
 
@@ -292,6 +293,99 @@ test('a check and an installation leave no unsaved settings', async () => {
   await ui.until("profileName.value === 'iniBuilds Aircraft'");
   await ui.check();
   assert.equal(await ui.run('isFormDirty()'), false);
+});
+
+const pick = (at) => ui.run(`document.querySelectorAll('#profileList button')[${at}].click()`);
+
+test('one main button per phase', async () => {
+  const buttons = () => ui.run("[...runButtons.children].filter((item) => item.checkVisibility()).map((item) => item.id + (item.matches('.main') ? '!' : '')).join(' ')");
+  assert.equal(await buttons(), 'btnCheck! btnRollback');
+  await ui.run('btnCheck.focus()');
+  await ui.check();
+  assert.equal(await buttons(), 'btnInstall! btnCheck');
+  assert.equal(await ui.run('document.activeElement.id'), 'btnInstall');
+  await ui.run('btnInstall.click()');
+  assert.equal(await buttons(), 'btnPause! btnCancel');
+  await ui.run('btnPause.click()');
+  await ui.until("document.body.dataset.phase === 'paused'");
+  assert.equal(await buttons(), 'btnPause! btnCancel');
+  await ui.finishInstall(DONE);
+  assert.equal(await ui.run('document.body.dataset.phase'), 'done');
+  assert.match(await ui.run('runDetail.textContent'), /680/);
+  assert.equal(await buttons(), 'btnCheck! btnRollback');
+});
+
+test('modes reach the engine and reset with the profile', async () => {
+  await ui.run('optFresh.click()');
+  await ui.check();
+  const { options } = ui.called('updates:check').at(-1).payload;
+  assert.deepEqual([options.fresh, options.repair], [true, false]);
+  await pick(1);
+  assert.equal(await ui.run('optNew.checked'), true);
+  assert.equal(await ui.run('document.body.dataset.phase'), 'idle');
+});
+
+test('a finished reinstall is not repeated by accident', async () => {
+  await ui.run('optFresh.click()');
+  await ui.startInstall();
+  await ui.finishInstall(DONE);
+  assert.equal(await ui.run('optNew.checked'), true);
+});
+
+test('the list stays capped and marks finished files', async () => {
+  await ui.check();
+  await ui.run("planPageSize.value = '600'; planPageSize.dispatchEvent(new Event('change'))");
+  assert.equal(await ui.run('actionsTableBody.rows.length'), 600);
+  await ui.run('btnInstall.click()');
+  await ui.progress({ index: 4, total: 700, type: 'update', path: 'a', message: 'UPDATE a' });
+  assert.equal(await ui.run("actionsTableBody.querySelectorAll('.ok').length"), 3);
+});
+
+test('search and filter', async () => {
+  await ui.check();
+  await ui.run("document.querySelector('[data-action=delete]').click()");
+  assert.equal(await ui.run('actionsTableBody.rows.length'), 20);
+  await ui.run("planSearch.value = 'file_007'; planSearch.dispatchEvent(new Event('input'))");
+  assert.equal(await ui.run('actionsTableBody.rows.length'), 1);
+  await ui.run("planSearch.value = 'nothing'; planSearch.dispatchEvent(new Event('input'))");
+  assert.match(await ui.run('actionsTableBody.textContent'), /No file matches/);
+});
+
+test('an optional package starts a new check', async () => {
+  await ui.check();
+  await ui.run("optionalPackagesList.querySelectorAll('input')[1].click()");
+  await ui.until("document.body.dataset.phase === 'plan'");
+  assert.deepEqual(ui.called('updates:check').at(-1).payload.options.optionalPackages, { cabin: 'install', sounds: 'install' });
+});
+
+test('a failed check can be repeated', async () => {
+  ui.failNext('updates:check', 'Server says no');
+  await ui.run('btnCheck.click()');
+  await ui.until("document.body.dataset.phase === 'failed'");
+  assert.match(await ui.run("document.querySelector('dialog[open]').textContent"), /Server says no/);
+  await ui.run('dialogs.close()');
+  await ui.check();
+});
+
+test('a cancelled installation says what stays', async () => {
+  await ui.startInstall();
+  await ui.finishInstall({ cancelled: true });
+  assert.equal(await ui.run('document.body.dataset.phase'), 'cancelled');
+  assert.match(await ui.run('runDetail.textContent'), /Installed files stay/);
+});
+
+test('a rollback is confirmed and reported', async () => {
+  await ui.run('btnRollback.click()');
+  await ui.run('askYes.click()');
+  await ui.until("packageVersion.value === '118'");
+  assert.equal(ui.called('updates:rollback-last').length, 1);
+  assert.match(await ui.run('runDetail.textContent'), /rolled back/);
+});
+
+test('iniBuilds hides snapshot and optional packages', async () => {
+  await pick(2);
+  await ui.check();
+  assert.deepEqual(await ui.run("showTab('settings'); [sumSnapshotCard, optionalPackagesPanel, fieldChannelWrap].map((item) => !item.hidden)"), [false, false, false]);
 });
 
 app.whenReady().then(async () => {

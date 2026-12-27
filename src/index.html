@@ -33,13 +33,15 @@
         <div class="say">
           <h1 id="selectedProfileName"></h1>
           <p id="selectedProfileDir" class="path"></p>
-          <p class="now"><span id="runStatus" aria-live="polite"></span><small id="progressMeta"></small></p>
-          <div class="acts">
-            <button id="btnInstall" class="btn main fill" type="button" disabled data-i18n="btn.install">Install</button>
-            <button id="btnPause" class="btn main fill" type="button" disabled data-i18n="btn.pause">Pause</button>
-            <button id="btnCheck" class="btn main fill" type="button" data-i18n="btn.checkUpdates">Check updates</button>
-            <button id="btnCancel" class="btn bad fill" type="button" disabled data-i18n="btn.cancel">Cancel</button>
-            <button id="btnRollback" class="btn fill" type="button" disabled data-i18n="btn.rollback">Roll back</button>
+          <p class="now"><span id="runStatus"></span><small id="runDetail"></small></p>
+          <!-- Read out when the phase changes, not with every file. -->
+          <p id="runLive" class="unseen" aria-live="polite"></p>
+          <div id="runButtons" class="acts">
+            <button id="btnInstall" class="btn fill" type="button" hidden data-i18n="btn.install">Install</button>
+            <button id="btnPause" class="btn fill" type="button" hidden>Pause</button>
+            <button id="btnCheck" class="btn main fill" type="button">Check updates</button>
+            <button id="btnCancel" class="btn bad fill" type="button" hidden data-i18n="btn.cancel">Cancel</button>
+            <button id="btnRollback" class="btn fill" type="button" hidden data-i18n="btn.rollback">Roll back</button>
           </div>
         </div>
         <div id="progressBar" class="bar" role="progressbar" data-i18n-aria-label="progress.label" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><i id="progressFill"></i></div>
@@ -56,8 +58,9 @@
           <section id="startView" class="pane">
             <h2 data-i18n="panel.mode">What should be checked?</h2>
             <div class="modes">
-              <label><input id="optFresh" type="checkbox" /><strong data-i18n="option.freshInstall">Reinstall everything</strong><span data-i18n="mode.fresh.hint"></span></label>
-              <label><input id="optRepair" type="checkbox" /><strong data-i18n="option.repairVerify">Check and repair everything</strong><span data-i18n="mode.repair.hint"></span></label>
+              <label><input id="optNew" type="radio" name="mode" checked /><strong data-i18n="mode.new">Only what is new since the last update</strong><span data-i18n="mode.new.hint"></span></label>
+              <label><input id="optRepair" type="radio" name="mode" /><strong data-i18n="mode.repair">Check and repair everything</strong><span data-i18n="mode.repair.hint"></span></label>
+              <label><input id="optFresh" type="radio" name="mode" /><strong data-i18n="mode.fresh">Reinstall everything</strong><span id="freshHint"></span></label>
             </div>
           </section>
 
@@ -65,11 +68,11 @@
             <div class="files">
               <div class="tools">
                 <input id="planSearch" class="in" type="search" data-i18n-aria-label="table.searchLabel" aria-label="Search files" data-i18n-placeholder="placeholder.planSearch" />
-                <select id="planActionFilter" class="in" data-i18n-aria-label="table.filterAction" aria-label="Action">
-                  <option value="all" data-i18n="table.filterAll">All</option>
-                  <option value="update" data-i18n="table.filterUpdate">Update</option>
-                  <option value="delete" data-i18n="table.filterDelete">Delete</option>
-                </select>
+                <div id="planActionFilter" class="seg" role="group" data-i18n-aria-label="table.filterAction" aria-label="Action">
+                  <button type="button" data-action="all" data-i18n="table.filterAll">All</button>
+                  <button type="button" data-action="update" data-i18n="table.filterUpdate">Update</button>
+                  <button type="button" data-action="delete" data-i18n="table.filterDelete">Delete</button>
+                </div>
               </div>
               <div class="scroll" tabindex="0" role="region" data-i18n-aria-label="panel.filePlan" aria-label="Files">
                 <table class="t">
@@ -104,17 +107,22 @@
               <section>
                 <h2 data-i18n="panel.summary">This update</h2>
                 <dl>
-                  <div id="sumSnapshotCard"><dt data-i18n="summary.snapshot">Snapshot</dt><dd id="sumSnapshot">-</dd></div>
-                  <div><dt data-i18n="summary.files">Files</dt><dd id="sumFiles">-</dd></div>
-                  <div><dt data-i18n="summary.download">Download</dt><dd id="sumDownload">-</dd></div>
-                  <div><dt data-i18n="summary.disk">On disk</dt><dd id="sumDisk">-</dd></div>
-                  <div><dt data-i18n="summary.warnings">Warnings</dt><dd id="sumWarnings">-</dd></div>
+                  <div id="sumSnapshotCard"><dt data-i18n="summary.snapshot">Snapshot</dt><dd id="sumSnapshot"></dd></div>
+                  <div><dt data-i18n="table.filterUpdate">Update</dt><dd id="sumUpdate"></dd></div>
+                  <div><dt data-i18n="table.filterDelete">Delete</dt><dd id="sumDelete"></dd></div>
+                  <div><dt data-i18n="summary.download">Download</dt><dd id="sumDownload"></dd></div>
+                  <div><dt data-i18n="summary.disk">On disk</dt><dd id="sumDisk"></dd></div>
                 </dl>
+              </section>
+              <section id="planWarnings">
+                <h2 data-i18n="summary.warnings">Notes</h2>
+                <ul id="planWarningList"></ul>
               </section>
               <section id="optionalPackagesPanel">
                 <h2 data-i18n="panel.optionalPackages">Optional packages</h2>
                 <div id="optionalPackagesList"></div>
               </section>
+              <button id="btnDropPlan" class="link" type="button" data-i18n="btn.dropPlan">Choose another kind of check</button>
             </aside>
           </section>
         </div>
