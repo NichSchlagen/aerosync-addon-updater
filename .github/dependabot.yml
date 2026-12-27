@@ -1,26 +1,26 @@
 version: 2
 
 updates:
-  # npm dependencies (electron, electron-builder)
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-      day: monday
-    reviewers:
-      - NichSchlagen
-    labels:
-      - dependencies
-    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      # Routine bumps together; a major one gets its own pull request, so it
+      # can be reviewed on its merits. Electron and the build tools are all
+      # development dependencies to npm, and there are no others.
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
 
-  # GitHub Actions (checkout, setup-node, etc.)
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-      day: monday
-    reviewers:
-      - NichSchlagen
-    labels:
-      - ci
-    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
