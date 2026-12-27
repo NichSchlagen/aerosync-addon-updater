@@ -1,26 +1,52 @@
-# AeroSync development tasks.
-# Every recipe is a single plain command, so this also runs from PowerShell.
+# AeroSync build and development tasks.
+#
+# Run `make` or `make help` for the available targets. Every recipe is a plain command that
+# sh and cmd both understand, so this works from PowerShell too.
 
 .DEFAULT_GOAL := help
-.PHONY: help deps test smoke pack check
 
+.PHONY: help
 help: ## Show this help
-	@echo make deps    Install the dependencies
-	@echo make test    Run the tests that need no window
-	@echo make smoke   Start the app in a hidden window
-	@echo make pack    Build the unpacked app into dist/
-	@echo make check   Run every check CI runs
+	@node -e "for (const line of require('fs').readFileSync('Makefile', 'utf8').split('\n')) { const m = line.match(/^([a-z]+):.*?## (.+)/); if (m) console.log('  ' + m[1].padEnd(10) + m[2]) }"
 
-deps: ## Install the dependencies
+## --- build ---------------------------------------------------------------
+
+.PHONY: deps
+deps: ## Install the dependencies from package-lock.json
 	npm ci
 
-test: ## Run the tests that need no window
+.PHONY: run
+run: ## Start the app from the source tree
+	npm start
+
+.PHONY: package
+package: ## Build the unpacked app into dist/
+	npm run pack
+
+.PHONY: clean
+clean: ## Remove build artefacts
+	node -e "require('fs').rmSync('dist', { recursive: true, force: true })"
+
+## --- verify --------------------------------------------------------------
+
+.PHONY: check
+check: lint test smoke package ## Run every check CI runs, apart from vuln
+
+.PHONY: lint
+lint: ## Run ESLint
+	npm run lint
+
+.PHONY: test
+test: ## Run the unit tests
 	npm test
 
+.PHONY: smoke
 smoke: ## Start the app in a hidden window
 	npm run smoke
 
-pack: ## Build the unpacked app into dist/
-	npm run pack
-
-check: test smoke pack ## Run every check CI runs
+# Only what ships: a finding in a build tool never reaches a user's machine, and failing on
+# those would teach people to ignore this check.
+.PHONY: vuln
+vuln: ## Check Electron and the runtime dependencies for known vulnerabilities
+	npm audit --omit=dev --audit-level=moderate
+	npm run vuln
