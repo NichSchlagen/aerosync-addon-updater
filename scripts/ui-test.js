@@ -73,6 +73,7 @@ const ui = {
   profiles: [],
   failures: new Map(),
   install: null,
+  preflight: null,
 
   run: (js) => win.webContents.executeJavaScript(js),
   async until(js) {
@@ -111,10 +112,13 @@ const ui = {
     await ui.run('btnCheck.click()');
     await ui.until("document.body.dataset.phase === 'plan'");
   },
-  async startInstall() {
-    await ui.check();
+  async clickInstall() {
     await ui.run('btnInstall.click()');
     await ui.until("document.body.dataset.phase === 'installing'");
+  },
+  async startInstall() {
+    await ui.check();
+    await ui.clickInstall();
   },
   async finishInstall(result) {
     ui.install.resolve(result);
@@ -136,6 +140,7 @@ const answers = {
   'app:get-version': () => '2.2.0',
   'app:update-check': () => ({ status: 'available', currentVersion: '2.2.0', latestVersion: '2.3.0', releaseUrl: 'https://example.com', releaseBodyHtml: '<h2>New</h2>' }),
   'updates:check': ({ profileId }) => plan(ui.profiles.find((item) => item.id === profileId)),
+  'updates:preflight': () => ui.preflight,
   'updates:install': () => new Promise((resolve, reject) => {
     ui.install = { resolve, reject };
   }),
@@ -205,6 +210,32 @@ test('a failed installation says why', async () => {
   ui.install.reject(new Error('Disk is full'));
   await ui.until('dialogs.isOpen()');
   assert.match(await ui.run('askText.textContent'), /Disk is full/);
+});
+
+test('too little space stops the installation and keeps the plan', async () => {
+  ui.preflight = { missingSpace: [{ place: 'D:', bytes: 2.1 * 1024 ** 3 }] };
+  await ui.check();
+  await ui.run('btnInstall.focus(); btnInstall.click()');
+  await ui.until('dialogs.isOpen()');
+  assert.match(await ui.run('askText.textContent'), /2\.1 GB more is needed on D:/);
+  await ui.run('askClose.click()');
+  assert.equal(await ui.run('document.body.dataset.phase'), 'plan');
+  assert.equal(await ui.run('document.activeElement.id'), 'btnInstall');
+  assert.equal(ui.called('updates:install').length, 0);
+  assert.match(await ui.run('logBox.textContent'), /2\.1 GB more is needed on D:/);
+});
+
+test('a second click does not start a second installation', async () => {
+  await ui.check();
+  await ui.run("btnInstall.click(); btnInstall.click(); void handleMenuAction('updates:install'); 0");
+  await ui.until("document.body.dataset.phase === 'installing'");
+  assert.deepEqual(['updates:preflight', 'updates:install'].map((channel) => ui.called(channel).length), [1, 1]);
+});
+
+test('a failed check before the installation does not stop it', async () => {
+  ui.failNext('updates:preflight', 'no answer');
+  await ui.startInstall();
+  assert.match(await ui.run('logBox.textContent'), /free disk space/);
 });
 
 // 1064x620 is what the page gets of the smallest window, without its title and menu bar.
@@ -329,7 +360,8 @@ test('one main button per phase', async () => {
   await ui.check();
   assert.equal(await buttons(), 'btnInstall! btnCheck');
   assert.equal(await ui.run('document.activeElement.id'), 'btnInstall');
-  await ui.run('btnInstall.click()');
+  await ui.clickInstall();
+  assert.equal(await ui.run('document.activeElement.id'), 'btnPause');
   assert.equal(await buttons(), 'btnPause! btnCancel');
   await ui.run('btnPause.click()');
   await ui.until("document.body.dataset.phase === 'paused'");
@@ -361,7 +393,7 @@ test('the list stays capped and marks finished files', async () => {
   await ui.check();
   await ui.run("planPageSize.value = '600'; planPageSize.dispatchEvent(new Event('change'))");
   assert.equal(await ui.run('actionsTableBody.rows.length'), 600);
-  await ui.run('btnInstall.click()');
+  await ui.clickInstall();
   await ui.progress({ index: 4, total: 700, type: 'update', path: 'a', message: 'UPDATE a' });
   assert.equal(await ui.run("actionsTableBody.querySelectorAll('.ok').length"), 3);
 });
@@ -427,7 +459,7 @@ test('the stage follows the phase', async () => {
   await ui.run('window.seen = []; stage.set = (next) => seen.push(next); 0');
   await ui.check();
   assert.equal(await ui.run("seen.some((item) => item.mode === 'check')"), true);
-  await ui.run('btnInstall.click()');
+  await ui.clickInstall();
   await ui.progress({ index: 351, total: 700, type: 'update', path: 'a', message: 'UPDATE a' });
   assert.deepEqual(await ui.run('(({ mode, progress }) => ({ mode, progress }))(seen.at(-1))'), { mode: 'install', progress: 0.5 });
 });
@@ -470,7 +502,7 @@ app.whenReady().then(async () => {
   const wanted = tests.filter(({ name }) => name.includes(process.argv.slice(2).filter((arg) => !arg.startsWith('-') && !arg.endsWith('.js')).join(' ')));
   let failed = 0;
   for (const { name, run } of wanted) {
-    Object.assign(ui, { calls: [], failures: new Map(), install: null, profiles: PROFILES.map((item) => ({ ...item })) });
+    Object.assign(ui, { calls: [], failures: new Map(), install: null, preflight: { missingSpace: [] }, profiles: PROFILES.map((item) => ({ ...item })) });
     errors.length = 0;
     try {
       await win.webContents.session.clearStorageData();

@@ -6,6 +6,7 @@ const { ProfileStore } = require('./lib/profile-store');
 const { LanguageStore } = require('./lib/language-store');
 const { UpdateClient, UpdateHttpError } = require('./lib/update-client');
 const { IniBuildsClient } = require('./lib/inibuilds-client');
+const { findMissingSpace } = require('./lib/preflight');
 const { parseJsonSafe } = require('./lib/safe-json');
 const { createLogger } = require('./lib/logger');
 
@@ -1025,6 +1026,31 @@ function registerIpcHandlers() {
     } catch (error) {
       throw mapUpdaterError(error);
     }
+  });
+
+  // What the page has to know right before an installation. null means that it could not be found out.
+  ipcMain.handle('updates:preflight', async (_event, request) => {
+    const payload = assertObject('updates:preflight', request);
+    const profileId = assertNonEmptyString('profileId', payload.profileId);
+    const planId = String(payload.planId || '').trim();
+
+    const profile = await profileStore.getProfile(profileId);
+    if (!profile) {
+      throw new Error('Profile not found.');
+    }
+
+    const { planCache, snapshotDir, tempDir } = getUpdaterClientForProfile(profile);
+    const missingSpace = await findMissingSpace({
+      productDir: profile.productDir,
+      dataDir: snapshotDir,
+      tempDir,
+      plan: planCache.get(planId)
+    }).catch((error) => {
+      logger.warn('Could not check the free disk space', { error: error.message });
+      return null;
+    });
+
+    return { missingSpace };
   });
 
   ipcMain.handle('updates:install', async (event, request) => {

@@ -9,6 +9,10 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 
 ## [Unreleased]
 
+### Added
+
+- AeroSync checks the free disk space before an installation, including the backup, and does not start one that will not fit.
+
 ### Fixed
 
 - *Roll back* also restores files that belong to an add-on package in a subfolder of the aircraft. Until now they stayed on the new version. Backups made before this fix still miss them.

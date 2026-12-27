@@ -43,6 +43,7 @@ const state = {
   checkRunning: false,
   installRunning: false,
   rollbackRunning: false,
+  preflightRunning: false,
   rollbackAvailable: false,
   installPaused: false,
   appUpdateRunning: false,
@@ -830,7 +831,7 @@ function syncNativeMenuState() {
   const snapshot = {
     hasProfile: Boolean(getSelectedProfile()),
     hasPlan: Boolean(state.currentPlan && Array.isArray(state.currentPlan.actions) && state.currentPlan.actions.length > 0),
-    checkRunning: state.checkRunning,
+    checkRunning: state.checkRunning || state.preflightRunning,
     installRunning: state.installRunning,
     rollbackRunning: state.rollbackRunning,
     installPaused: state.installPaused,
@@ -849,7 +850,7 @@ function syncNativeMenuState() {
 }
 
 function isBusy() {
-  return state.installRunning || state.checkRunning || state.rollbackRunning;
+  return state.installRunning || state.checkRunning || state.rollbackRunning || state.preflightRunning;
 }
 
 function syncActionButtons() {
@@ -911,7 +912,9 @@ function describePhase(phase) {
 let shownPhase = '';
 function syncBand() {
   const phase = getPhase();
-  const { main, also, disabled } = viewModel.bandButtons(phase, state.rollbackAvailable);
+  const buttons = viewModel.bandButtons(phase, state.rollbackAvailable);
+  const { main, also } = buttons;
+  const disabled = buttons.disabled || state.preflightRunning;
   const focused = document.activeElement;
   const wasMain = focused.matches('#runButtons .main');
 
@@ -1692,13 +1695,45 @@ async function onCheckUpdates() {
   }
 }
 
+// What could get in the way of an installation. It never throws: not knowing is no reason to stop.
+async function preflight(payload) {
+  const focused = document.activeElement;
+  state.preflightRunning = true;
+  syncActionButtons();
+  try {
+    return await window.aeroApi.preflight(payload);
+  } catch {
+    return { missingSpace: null };
+  } finally {
+    state.preflightRunning = false;
+    syncActionButtons();
+    if (document.activeElement === document.body) {
+      focused.focus();
+    }
+  }
+}
+
+async function canInstall(plan) {
+  const { missingSpace } = await preflight({ profileId: plan.profileId, planId: plan.planId });
+  if (!missingSpace) {
+    log(t('log.spaceUnknown'));
+  } else if (missingSpace.length > 0) {
+    const missing = missingSpace.map(({ place, bytes }) => t('alert.noSpaceAt', { place, size: formatBytes(bytes) })).join(' ');
+    log(t('log.error', { message: missing }));
+    tell('alert.noSpace', { missing });
+    return false;
+  }
+
+  return state.currentPlan === plan;
+}
+
 async function onInstallUpdates() {
   if (!state.currentPlan) {
     tell('alert.noPlan');
     return;
   }
 
-  if (isBusy()) {
+  if (isBusy() || !(await canInstall(state.currentPlan))) {
     return;
   }
 

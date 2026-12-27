@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('aeroApi', {
   updateMenuState: (state) => ipcRenderer.invoke('menu:update-state', state),
 
   checkUpdates: (payload) => ipcRenderer.invoke('updates:check', payload),
+  preflight: (payload) => ipcRenderer.invoke('updates:preflight', payload),
   installUpdates: (payload) => ipcRenderer.invoke('updates:install', payload),
   getRollbackInfo: (payload) => ipcRenderer.invoke('updates:rollback-info', payload),
   rollbackLastInstall: (payload) => ipcRenderer.invoke('updates:rollback-last', payload),
