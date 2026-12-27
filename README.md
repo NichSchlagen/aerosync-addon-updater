@@ -1,203 +1,133 @@
-# AeroSync Addon Updater (Electron)
+<div align="center">
 
-Desktop updater for X-Plane add-ons with support for X-Updater and iniBuilds.
-This app is designed for managing multiple aircraft profiles in one place.
+# AeroSync Addon Updater
+
+**Install and update your X-Plane add-ons from X-Updater and iniBuilds, all in one place.**
+
+[![CI](https://github.com/NichSchlagen/aerosync-addon-updater/actions/workflows/ci.yml/badge.svg)](https://github.com/NichSchlagen/aerosync-addon-updater/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+</div>
+
+---
+
+AeroSync is a desktop app for Windows and Linux. Each aircraft gets a profile with its folder,
+its channel and its login. From then on you check for updates, see what would change, and
+install it. It is a side project, written by one person, and not connected to X-Updater,
+iniBuilds or Laminar Research.
+
+The interface is in English and German. Versions are semantic, and the
+[changelog](CHANGELOG.md) says what each release moved.
+
+## What it does
+
+**You see the update before it happens.** A check compares your folder with the current version
+and lists every file that would be written or deleted. Nothing changes until you press Install.
+
+**Every file is checked.** What was downloaded is compared with the checksum the service gives,
+and the installation stops if one does not match. A repair run does the same for the files you
+already have and replaces the damaged ones.
+
+**A way back.** AeroSync copies the files an installation touches before it starts. *Rollback*
+restores the state before the last one, for each profile.
+
+**Two services, one app.** X-Updater add-ons load only the files that changed. iniBuilds add-ons
+come as one package, and AeroSync finds your products and their activation keys through your
+account.
+
+Also here: the channels release, beta and alpha; optional packages; an ignore list for files
+you changed yourself; pause, resume and cancel; import and export of profiles; a check for new
+AeroSync versions.
+
+## What it does not do
+
+**It does not replace a licence.** AeroSync downloads what your own account may download, and
+nothing else.
+
+**It does not update itself.** *Check app update* looks for a new version and opens its download
+page.
+
+Everything else it does not do yet is on the scope fence in
+[docs/conventions.md](docs/conventions.md#scope-fence).
+
+## Getting started
+
+Download the file for your system from the
+[latest release](https://github.com/NichSchlagen/aerosync-addon-updater/releases/latest):
+
+| System | File |
+| --- | --- |
+| Windows | `-setup.exe` to install it, `-portable.exe` to run it without installing |
+| Linux | `.AppImage`, `.deb` or `.rpm` |
+
+The Windows files are not signed, so Windows may warn before the first start. I do not test
+them myself. If something is wrong with one, please
+[open an issue](https://github.com/NichSchlagen/aerosync-addon-updater/issues) with the file
+from *Actions → Export Diagnostics…*.
+
+Then create a profile, pick the service and the folder, and press *Check updates*. The
+[wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Getting-Started) goes through
+it step by step.
+
+## Building
+
+Needs Node 22 or newer, npm and `make`.
+
+```console
+$ git clone https://github.com/NichSchlagen/aerosync-addon-updater
+$ cd aerosync-addon-updater
+$ make deps
+$ make run
+```
+
+```console
+$ make check     # the gate: ESLint, tests, a start of the app, an unpacked build
+$ make help      # all targets
+```
+
+The packages go to `dist/`. Each is built on the system it is for:
+
+```console
+$ npm run build:linux    # AppImage, deb and rpm; the rpm needs rpmbuild
+$ npm run build:win      # setup and portable
+```
 
 ## Documentation
 
-The documentation is in the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki):
+| Document | What it covers |
+| --- | --- |
+| [Wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki) | How to use the app, troubleshooting, what it stores, how the engines work |
+| [Conventions](docs/conventions.md) | Product thesis, architecture invariants, layout, scope fence |
+| [Decisions](docs/decisions/) | Every settled question, one record each, and the reasoning |
+| [Changelog](CHANGELOG.md) | What each release moved |
 
-- [Getting Started](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Getting-Started)
-- [User Guide](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/User-Guide)
-- [Troubleshooting](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Troubleshooting)
-- [Data and Security](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Data-and-Security)
-- [Update Engine](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Update-Engine)
+## How this is written
 
-## What This App Does
+Parts of this repository were written with an AI assistant, and I would rather say so than
+let you work it out. Not all of it. The direction is mine, so is every call recorded in
+[docs/decisions/](docs/decisions/), and so is what goes in and what stays out. What I hand
+over is the writing: some of the code and much of the documentation are drafted by it. I read
+what comes back, and the checks are what keep it honest: a linter, tests that keep both
+languages complete, and a start and a build of the app, on every push. The two update engines
+have no automated tests yet, so those I try by hand.
 
-- Manage multiple profiles (different aircraft folders, channels, and credentials)
-- Authenticate against X-Updater (`https://update.x-plane.org`) or iniBuilds (`https://manager.inibuilds.com`)
-- Check updates for `release`, `beta`, or `alpha`
-- Build update plans in normal, fresh install, or repair/verify mode
-- Verify files with MD5
-- Download, unpack (gzip when required), and install updates
-- Support iniBuilds provider: Shopify auth, product discovery, ZIP-based per-file update plans, activation key retrieval
-- Create pre-install snapshots and rollback the last install per profile
-- Pause, resume, and cancel running installations
-- Check for new app versions from GitHub releases
-- Provide native application menu actions and keyboard shortcuts
+Two reasons. I am one person doing this in my spare time, and it saves an enormous amount of
+it. And it gets me to a working answer on things I would otherwise have spent a fortnight
+fighting through, which is time I would rather put into the parts that are actually hard to
+get right.
 
-## App Update Checker
-
-The app includes a built-in checker for new AeroSync releases.
-
-- Use the top-bar button `Check app update`, or menu `Actions -> Check App Update` (`Ctrl/Cmd + U`)
-- The current installed app version is shown in the version chip (`vX.Y.Z`)
-- The checker compares your local version against the latest GitHub release tag
-- If a newer version is available, the app asks whether to open the release page
-- If no newer version exists, status/log shows `up to date`
-- If the check fails (for example API rate limit), the error is shown in status/log and alert dialog
-
-## Original Jar Client Notes
-
-If you want to use the official Java client instead:
-
-- `X-Updater-Client.jar` must be in the aircraft root folder
-- If missing, download it from `https://x-updater.com/`
-- Java 8 runtime is required for the jar client (`https://www.java.com/`)
-- This Electron app talks directly to the update API and does not require Java 8
-
-## Current Project Structure
-
-- `main.js`: Electron main process and IPC handlers
-- `preload.js`: secure renderer bridge (`window.aeroApi`)
-- `lib/profile-store.js`: profile storage and credential handling
-- `lib/language-store.js`: external language loading
-- `lib/update-client.js`: update engine for X-Updater (auth, check, install)
-- `lib/inibuilds-client.js`: update engine for iniBuilds (auth, product discovery, check, install, rollback)
-- `src/`: UI files (HTML/CSS/renderer logic)
-- `languages/`: editable language files (`*.json`)
-
-## Requirements
-
-- Node.js 20+
-- npm 10+
-- Linux desktop environment with GUI (for local Linux run/build)
-
-## Development Run
-
-1. Install dependencies:
-
-```bash
-npm install
-```
-
-2. Start the app:
-
-```bash
-npm start
-```
-
-On Linux, if needed, use:
-
-```bash
-npm run start:linux
-```
-
-## Local Build Process
-
-All build output is written to `dist/`.
-
-### Linux AppImage
-
-```bash
-npm run build:appimage
-```
-
-Expected artifact pattern:
-
-- `dist/AeroSync.Addon.Updater-<version>-x86_64.AppImage`
-
-### Linux DEB
-
-```bash
-npm run build:deb
-```
-
-Expected artifact pattern:
-
-- `dist/*.<arch>.deb` (exact naming depends on electron-builder)
-
-### Linux RPM
-
-```bash
-npm run build:rpm
-```
-
-Expected artifact pattern:
-
-- `dist/*.rpm`
-
-Note: `rpmbuild` is required for local RPM builds. On Debian/Ubuntu:
-
-```bash
-sudo apt-get install rpm
-```
-
-### Build All Linux Variants
-
-```bash
-npm run build:linux
-```
-
-### Windows Setup EXE (NSIS)
-
-```bash
-npm run build:win:setup
-```
-
-Expected artifact pattern:
-
-- `dist/AeroSync.Addon.Updater-<version>-x64-setup.exe`
-
-### Windows Portable EXE
-
-```bash
-npm run build:win:portable
-```
-
-Expected artifact pattern:
-
-- `dist/AeroSync.Addon.Updater-<version>-x64-portable.exe`
-
-### Build Both Windows Variants
-
-```bash
-npm run build:win
-```
-
-Windows setup and portable builds are currently not tested by the maintainer.
-If you run into problems, please open a GitHub issue with:
-
-- the error description/message
-- the steps that trigger the issue
-- a diagnostics export file from `Actions -> Export Diagnostics...`
-
-## Language System
-
-- English is the default application language.
-- In packaged builds (AppImage/DEB/RPM/Windows), languages are loaded from bundled app resources automatically.
-- In development, languages are loaded from the local `languages/` folder.
-- You can override the language directory with:
-
-```bash
-AEROSYNC_LANG_DIR=/path/to/your/languages npm start
-```
-
-- Language file schema:
-
-```json
-{
-  "meta": {
-    "code": "en",
-    "name": "English",
-    "locale": "en-US"
-  },
-  "messages": {
-    "btn.checkUpdates": "Check Updates"
-  }
-}
-```
+That is settled, and not an invitation to argue about it. If it puts you off, fair enough,
+though the issue tracker is not the place to tell me. If the app is useful to you anyway, you
+are very welcome here.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains commits, the changelog, the checks and how a release is made.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are certified with a `Signed-off-by`
+line ([DCO](https://developercertificate.org/)); there is no CLA. Translations into further
+languages are very welcome.
 
-New languages are very welcome.
-If you add or improve a translation, please open a Pull Request on GitHub and include the new `languages/<code>.json` file.
+Security issues: please follow [SECURITY.md](SECURITY.md) rather than opening a public issue.
 
-## Notes
+## License
 
-- Fresh install and repair/verify are mutually exclusive in the UI.
-- In repair/verify mode, `Snapshot number (since)` is ignored and a full hash verification is planned.
-- The remote update API may change over time; endpoint and payload mapping may require updates.
+[MIT](LICENSE). Why is in [D1](docs/decisions/d01-mit.md).
