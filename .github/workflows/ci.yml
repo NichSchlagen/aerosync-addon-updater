@@ -1,39 +1,91 @@
 name: CI
 
+# A tag is not among the triggers: the release workflow calls this one and
+# publishes only once all of it has passed, so a tag would only run it twice.
 on:
-  pull_request:
   push:
-    branches:
-      - main
-  workflow_dispatch:
+    branches: [main]
+  pull_request:
+  workflow_call:
 
+# The default token needs nothing beyond reading the checkout.
 permissions:
   contents: read
 
+# A newer push to the same ref supersedes an in-flight run.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The same checks as `make check`, split across parallel jobs so they finish
+# sooner, plus the vulnerability scan the gate leaves out.
 jobs:
-  build-check:
-    name: Build check (Linux)
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: "22"
           cache: npm
 
-      - name: Install dependencies
+      - name: Install
         run: npm ci
 
-      - name: Run the gate
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: xvfb-run --auto-servernum make check
+      - name: ESLint
+        run: make lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Among them: both languages have the same keys, and the page uses no other.
+      - name: Unit tests
+        run: make test
+
+      # The runner has no display, so the hidden window gets a virtual one.
+      - name: The app starts
+        run: xvfb-run --auto-servernum make smoke
+
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # A broken build section in package.json is found here, rather than at the tag.
+      - name: Build the unpacked app
+        run: make package
+
+  vuln:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: npm audit
+        run: make vuln
