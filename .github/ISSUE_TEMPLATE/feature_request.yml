@@ -1,53 +1,33 @@
-name: Feature Request
-description: Suggest a new feature or improvement for AeroSync Addon Updater.
+name: Feature request
+description: Something AeroSync does not do yet
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for your suggestion! Please describe the feature you'd like to see.
+        The [scope fence][fence] says what is in and what is out for good, and [the
+        decision records][records] say why. Some of this is settled rather than missing,
+        and a request that argues with the record it lands on is worth far more than one
+        that restates the wish.
+
+        [fence]: https://github.com/NichSchlagen/aerosync-addon-updater/blob/main/docs/conventions.md#scope-fence
+        [records]: https://github.com/NichSchlagen/aerosync-addon-updater/blob/main/docs/decisions/
 
   - type: textarea
     id: problem
     attributes:
-      label: Problem / Motivation
-      description: What problem does this feature solve? Is it related to a frustration?
-      placeholder: I'm always frustrated when…
+      label: What you are trying to do
+      description: >-
+        The situation rather than the solution. What it stops you doing is the part
+        that decides whether this gets built, and it often has an answer that is not
+        the feature you had in mind.
     validations:
       required: true
 
   - type: textarea
-    id: solution
+    id: fence
     attributes:
-      label: Proposed Solution
-      description: Describe the solution or behavior you'd like.
+      label: Where this sits against the scope fence
+      description: In, out, out for good, or not mentioned. Name the record if one rules on it.
     validations:
       required: true
-
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives Considered
-      description: Any alternative solutions or workarounds you've considered?
-    validations:
-      required: false
-
-  - type: dropdown
-    id: provider
-    attributes:
-      label: Relevant Provider
-      description: Does this feature apply to a specific update provider?
-      options:
-        - X-Updater
-        - iniBuilds
-        - Both / General
-    validations:
-      required: false
-
-  - type: textarea
-    id: additional
-    attributes:
-      label: Additional Context
-      description: Screenshots, mockups, or links that help explain the request.
-    validations:
-      required: false

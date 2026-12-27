@@ -1,5 +1,11 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Security Vulnerability
+  - name: Security issue
     url: https://github.com/NichSchlagen/aerosync-addon-updater/security/advisories/new
-    about: Please report security vulnerabilities through Private Vulnerability Reporting, not via issues.
+    about: Report it privately. A vulnerability does not belong in a public issue.
+  - name: How to use AeroSync
+    url: https://github.com/NichSchlagen/aerosync-addon-updater/wiki
+    about: The wiki explains every step and what to do about common errors.
+  - name: How something is meant to work
+    url: https://github.com/NichSchlagen/aerosync-addon-updater/blob/main/docs/conventions.md
+    about: The conventions and the decision records say what is settled and why.
