@@ -1,0 +1,129 @@
+name: Release
+
+# A tag is the trigger, so cutting a release is `git tag -s v2.2.0 -m v2.2.0 &&
+# git push origin v2.2.0` and nothing else.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # Publishing a package nobody has checked is worse than publishing none: the
+  # tag is permanent and a bad one has to be deleted rather than fixed. So the
+  # release runs all of CI on this tag itself, and publishes nothing until
+  # every job of it has passed.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  # Runs beside CI, so a tag that cannot be released fails before anything is built.
+  notes:
+    name: Version and notes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The version the app reports comes from package.json, not from the tag,
+      # and the app compares it with the tag to find updates.
+      - name: The tag matches package.json
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, but package.json says $have"
+            exit 1
+          fi
+
+      # The section this tag's version already has in the changelog, so the
+      # release page says the same thing the repository does.
+      - name: Take the notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## [$version]" '
+            index($0, v) == 1 { on = 1; next }
+            on && /^(## |\[)/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          cat notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [ci, notes]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: AppImage, os: ubuntu-latest, script: "build:appimage", files: "*.AppImage" }
+          - { name: deb, os: ubuntu-latest, script: "build:deb", files: "*.deb" }
+          - { name: rpm, os: ubuntu-latest, script: "build:rpm", files: "*.rpm" }
+          - { name: Windows setup, os: windows-latest, script: "build:win:setup", files: "*-setup.exe" }
+          - { name: Windows portable, os: windows-latest, script: "build:win:portable", files: "*-portable.exe" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install rpmbuild
+        if: matrix.name == 'rpm'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Build
+        run: npm run ${{ matrix.script }} -- --publish never
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.files }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      # GitHub turns a space in a file name into a dot. Doing it first keeps the
+      # names in checksums.txt equal to the ones people download.
+      - name: Checksums
+        run: |
+          mv dist/notes.md .
+          cd dist
+          for file in *\ *; do mv "$file" "${file// /.}"; done
+          sha256sum ./* > ../checksums.txt && mv ../checksums.txt . && cat checksums.txt
+
+      # gh rather than a release action: the CLI is on the runner already, and
+      # it needs no third-party action to be trusted.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --verify-tag \
+            dist/*
