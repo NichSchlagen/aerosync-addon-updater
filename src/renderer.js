@@ -48,6 +48,7 @@ const state = {
   appUpdateRunning: false,
   installTelemetry: createInstallTelemetry(),
   releaseNotesUrl: '',
+  savedForm: '',
   i18n: {
     locale: 'en',
     localeTag: 'en-US',
@@ -751,6 +752,7 @@ async function loadAndApplyLanguage(code, options = {}) {
 
   applyI18nToDom();
   syncThemeButton();
+  syncSaveButton();
   syncActionButtons();
   renderProfiles();
   renderActions(state.currentPlan?.actions || []);
@@ -1312,6 +1314,31 @@ function fillForm(profile) {
   syncProviderFields();
   // Show saved activation key immediately (before any check).
   syncIniBuildsActivationKeyUi();
+  markFormSaved();
+}
+
+// The name and the key of an iniBuilds product come from the server, not from the user.
+function readTypedForm() {
+  return JSON.stringify({
+    ...collectProfileFromForm(), inibuildsProductName: '', inibuildsActivationKey: ''
+  });
+}
+
+function isFormDirty() {
+  return readTypedForm() !== state.savedForm;
+}
+
+function markFormSaved() {
+  state.savedForm = readTypedForm();
+  syncSaveButton();
+}
+
+function syncSaveButton() {
+  el.btnSaveProfile.textContent = t(getSelectedProfile() && !isFormDirty() ? 'btn.saved' : 'btn.saveProfile');
+}
+
+async function canLeaveForm() {
+  return !isFormDirty() || (await ask('confirm.discard', {}, 'btn.discard', 'btn.keepEditing') && !isBusy());
 }
 
 function resetSummary() {
@@ -1454,12 +1481,18 @@ function renderProfiles() {
         <span>${escapeHtml(t(profile.provider === 'inibuilds' ? 'provider.inibuilds' : 'provider.xupdater'))}</span>
       </button>
     `;
-    li.firstElementChild.addEventListener('click', () => onSelectProfile(profile));
+    li.firstElementChild.addEventListener('click', () => {
+      void onSelectProfile(profile);
+    });
     el.profileList.append(li);
   }
 }
 
-function onSelectProfile(profile) {
+async function onSelectProfile(profile) {
+  if (profile.id === state.selectedProfileId || !(await canLeaveForm())) {
+    return;
+  }
+
   state.selectedProfileId = profile.id;
   fillForm(profile);
   renderProfiles();
@@ -1515,6 +1548,7 @@ async function saveProfile() {
     el.licenseKey.value = transientCredentials.licenseKey;
     el.password.value = transientCredentials.password;
     el.rememberAuth.checked = false;
+    markFormSaved();
   }
   log(t('log.profileSaved', { name: result.profile.name }));
   setStatus(t('status.profileSaved'));
@@ -1767,6 +1801,7 @@ async function onInstallUpdates() {
           state.profiles[selectedIndex].packageVersion = newSnapshotNumber;
         }
         el.packageVersion.value = newSnapshotNumber;
+        markFormSaved();
       }
     }
 
@@ -1858,13 +1893,18 @@ async function onCheckAppUpdate() {
   }
 }
 
-function onCreateNewProfile() {
+async function onCreateNewProfile() {
+  if (!(await canLeaveForm())) {
+    return;
+  }
+
   state.selectedProfileId = null;
   state.currentPlan = null;
   resetOptionalPackages();
   fillForm(null);
   el.provider.value = 'xupdater';
   syncProviderFields({ forceHostDefault: true });
+  markFormSaved();
   renderProfiles();
   resetSummary();
   resetProgressUi();
@@ -1909,6 +1949,7 @@ async function onRollbackLastInstall() {
         state.profiles[selectedIndex].packageVersion = restoredSnapshotNumber;
       }
       el.packageVersion.value = restoredSnapshotNumber;
+      markFormSaved();
     }
 
     state.currentPlan = null;
@@ -1978,6 +2019,7 @@ async function onPickDirectoryClicked() {
     const chosen = await window.aeroApi.pickDirectory();
     if (chosen) {
       el.productDir.value = chosen;
+      syncSaveButton();
     }
   } catch (error) {
     log(t('log.pickDirError', { message: error.message }));
@@ -2079,6 +2121,10 @@ async function onExportProfilesFromMenu() {
 }
 
 async function onImportProfilesFromMenu() {
+  if (!(await canLeaveForm())) {
+    return;
+  }
+
   try {
     const result = await window.aeroApi.importProfiles();
     if (!result || !result.imported) {
@@ -2153,7 +2199,7 @@ async function handleMenuAction(action) {
 
   switch (String(action || '')) {
     case MENU_ACTIONS.PROFILE_NEW:
-      onCreateNewProfile();
+      await onCreateNewProfile();
       return;
     case MENU_ACTIONS.PROFILE_SAVE:
       await onSaveProfileClicked();
@@ -2283,7 +2329,11 @@ async function onOptionalPackageSelectionChanged(event) {
 }
 
 function wireEvents() {
-  el.btnNewProfile.addEventListener('click', onCreateNewProfile);
+  el.btnNewProfile.addEventListener('click', () => {
+    void onCreateNewProfile();
+  });
+  el.panelSettings.addEventListener('input', syncSaveButton);
+  el.panelSettings.addEventListener('change', syncSaveButton);
   el.btnSaveProfile.addEventListener('click', () => {
     void onSaveProfileClicked();
   });

@@ -266,6 +266,34 @@ test('the theme follows the choice', async () => {
   assert.equal(await ui.run('document.documentElement.dataset.theme'), after);
 });
 
+test('unsaved settings are not lost silently', async () => {
+  const second = "document.querySelectorAll('#profileList button')[1].click()";
+  const type = "profileName.value = 'changed'; profileName.dispatchEvent(new Event('input', { bubbles: true }))";
+  assert.equal(await ui.run('btnSaveProfile.textContent'), 'Saved');
+  await ui.run(type);
+  assert.equal(await ui.run('btnSaveProfile.textContent'), 'Save');
+
+  await ui.run(second);
+  assert.equal(await ui.run('dialogs.isOpen()'), true);
+  await ui.run('askNo.click()');
+  assert.equal(await ui.run('profileName.value'), 'changed');
+
+  await ui.run(second);
+  await ui.run('askYes.click()');
+  await ui.until("profileName.value === 'Second Aircraft'");
+});
+
+test('a check and an installation leave no unsaved settings', async () => {
+  await ui.startInstall();
+  await ui.finishInstall(DONE);
+  assert.equal(await ui.run('packageVersion.value'), '124');
+  assert.equal(await ui.run('isFormDirty()'), false);
+  await ui.run("document.querySelectorAll('#profileList button')[2].click()");
+  await ui.until("profileName.value === 'iniBuilds Aircraft'");
+  await ui.check();
+  assert.equal(await ui.run('isFormDirty()'), false);
+});
+
 app.whenReady().then(async () => {
   fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8')
     .matchAll(/invoke\('([^']+)'/g)
