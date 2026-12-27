@@ -382,6 +382,16 @@ test('a failed check can be repeated', async () => {
   await ui.check();
 });
 
+test('a changed iniBuilds sign-in points to iniManager', async () => {
+  await pick(2);
+  ui.failNext('updates:check', 'iniBuilds authentication failed (direct-auth: HTTP 404 (<!DOCTYPE html>)).');
+  await ui.run('btnCheck.click()');
+  await ui.until('dialogs.isOpen()');
+  assert.match(await ui.run('askText.textContent'), /iniManager/);
+  assert.doesNotMatch(await ui.run('askText.textContent'), /DOCTYPE/);
+  assert.match(await ui.run('logBox.textContent'), /HTTP 404/);
+});
+
 test('a cancelled installation says what stays', async () => {
   await ui.startInstall();
   await ui.finishInstall({ cancelled: true });

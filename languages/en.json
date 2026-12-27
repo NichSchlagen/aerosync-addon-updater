@@ -158,6 +158,7 @@
     "log.saveError": "Save failed: {message}",
     "log.languageLoaded": "Language active: {name} ({code})",
     "alert.checkFailed": "Update check failed:\n{message}",
+    "alert.inibuildsLoginGone": "iniBuilds has changed its sign-in\nAeroSync cannot update iniBuilds aircraft at the moment. Please use iniManager for them. Your files were not changed.",
     "alert.noPlan": "No update plan found. Please check updates first.",
     "alert.installFailed": "Installation failed:\n{message}",
     "alert.rollbackUnavailable": "No rollback snapshot available for this profile.",

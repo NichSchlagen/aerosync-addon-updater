@@ -1685,7 +1685,7 @@ async function onCheckUpdates() {
   } catch (error) {
     state.outcome = 'failed';
     log(t('log.error', { message: error.message }));
-    tell('alert.checkFailed', { message: error.message });
+    tell(viewModel.isIniBuildsLoginGone(error.message) ? 'alert.inibuildsLoginGone' : 'alert.checkFailed', { message: error.message });
   } finally {
     state.checkRunning = false;
     syncActionButtons();

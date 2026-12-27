@@ -53,6 +53,14 @@ test('progress never runs backwards', () => {
   assert.deepEqual(steps, [0, 0.25, 0.5, 0.5, 0.75]);
 });
 
+test('only a missing sign-in address counts as gone', () => {
+  const failed = (reason) => vm.isIniBuildsLoginGone(`Error invoking remote method 'updates:check': Error: iniBuilds authentication failed (${reason}).`);
+  assert.equal(failed('direct-auth: HTTP 404 (<!DOCTYPE html><pre>Cannot POST /api/v4/login</pre>)'), true);
+  assert.equal(failed('direct-auth: HTTP 401 (Unauthorized)'), false);
+  assert.equal(failed('direct-auth: HTTP 502 (<html>Bad gateway</html>)'), false);
+  assert.equal(vm.isIniBuildsLoginGone('Download failed (HTTP 404).'), false);
+});
+
 test('small helpers', () => {
   assert.equal(vm.doneCount({ index: 0 }), 0);
   assert.equal(vm.doneCount({ index: 3 }), 2);

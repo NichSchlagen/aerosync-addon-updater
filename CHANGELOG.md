@@ -20,6 +20,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 - A dark and a light theme. AeroSync follows the system until you pick one in the rail.
 - AeroSync asks before unsaved settings are lost.
 - Questions and messages appear inside the window instead of in system message boxes.
+- iniBuilds has changed its sign-in, so AeroSync cannot check or update iniBuilds aircraft at the moment. It now says so and points to iniManager instead of showing the server's error page.
 - The documentation moved from `docs/` to the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki), and *Help > User Guide* opens it there.
 - Releases come with `checksums.txt`, so a download can be checked.
 

@@ -159,6 +159,7 @@
     "log.saveError": "Fehler beim Speichern: {message}",
     "log.languageLoaded": "Sprache aktiv: {name} ({code})",
     "alert.checkFailed": "Update-Prüfung fehlgeschlagen:\n{message}",
+    "alert.inibuildsLoginGone": "iniBuilds hat die Anmeldung geändert\nAeroSync kann iniBuilds-Flugzeuge deshalb zurzeit nicht aktualisieren. Bitte nimm dafür den iniManager. Deine Dateien wurden nicht verändert.",
     "alert.noPlan": "Kein Update-Plan vorhanden. Bitte zuerst prüfen.",
     "alert.installFailed": "Installation fehlgeschlagen:\n{message}",
     "alert.rollbackUnavailable": "Für dieses Profil ist kein Rollback-Snapshot verfügbar.",

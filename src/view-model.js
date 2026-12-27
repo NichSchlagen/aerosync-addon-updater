@@ -63,6 +63,11 @@
       return [...String(profileId || '')].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 4;
     },
 
+    // 404 on the sign-in address: iniBuilds has switched it off, so no password can work.
+    isIniBuildsLoginGone(message) {
+      return /iniBuilds authentication failed \(direct-auth: HTTP 404\b/.test(message);
+    },
+
     splitPath(relativePath) {
       const path = String(relativePath || '');
       const cut = path.lastIndexOf('/') + 1;
