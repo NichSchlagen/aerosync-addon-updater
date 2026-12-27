@@ -31,6 +31,7 @@ it gets a commit; see [CONTRIBUTING.md](../../CONTRIBUTING.md). Keep one under a
 | **D4** | [Plain JavaScript, no framework and no runtime dependency](d04-plain-javascript.md) |
 | **D5** | [One engine per provider, behind the same steps](d05-one-engine-per-provider.md) |
 | **D6** | [The user documentation is in the wiki](d06-documentation-in-the-wiki.md) |
+| **D7** | [One next step, three tabs, and the whole window](d07-how-the-interface-is-laid-out.md) |
 
 D1 and D3 to D5 were written down after the fact, when the repository took on the shape it
 has now.
