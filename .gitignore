@@ -27,6 +27,10 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
+# Agent instructions. The project's own conventions are committed as
+# docs/conventions.md; this file is only the local working agreement.
+/CLAUDE.md
+
 # Editor/OS
 .vscode/
 .idea/
