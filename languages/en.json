@@ -8,6 +8,7 @@
     "app.windowTitle": "AeroSync Addon Updater",
     "common.to": "to",
     "label.language": "Language",
+    "label.theme": "Appearance",
     "sidebar.profiles": "Profiles",
     "sidebar.noProfiles": "No profiles yet.",
     "profile.new": "New profile",
@@ -221,6 +222,8 @@
     "tab.settings": "Settings",
     "tab.log": "Log",
     "mode.repair.hint": "Compares every file and replaces what is missing or damaged.",
-    "mode.fresh.hint": "Downloads every file again. Deletes everything in the aircraft folder that is not part of the product, including your own liveries. Your exceptions stay."
+    "mode.fresh.hint": "Downloads every file again. Deletes everything in the aircraft folder that is not part of the product, including your own liveries. Your exceptions stay.",
+    "theme.dark": "Dark",
+    "theme.light": "Light"
   }
 }

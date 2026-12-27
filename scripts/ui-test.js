@@ -256,6 +256,16 @@ test('without a profile the settings are open', async () => {
   assert.equal(await ui.run('profileName.checkVisibility()'), true);
 });
 
+test('the theme follows the choice', async () => {
+  const before = await ui.run('theme.current()');
+  await ui.run('btnTheme.click()');
+  const after = await ui.run('theme.current()');
+  assert.notEqual(after, before);
+  assert.equal(await ui.run("localStorage.getItem('aerosync.theme')"), after);
+  await ui.reload();
+  assert.equal(await ui.run('document.documentElement.dataset.theme'), after);
+});
+
 app.whenReady().then(async () => {
   fs.readFileSync(path.join(ROOT, 'preload.js'), 'utf8')
     .matchAll(/invoke\('([^']+)'/g)

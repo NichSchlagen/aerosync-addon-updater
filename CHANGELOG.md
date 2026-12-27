@@ -13,6 +13,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 
 - AeroSync runs on Electron 45.8, up from 41.5.
 - A new interface: profiles on the left, and tabs for the update, the settings and the log. It uses the whole window at every size, and a wide window shows the log beside the work.
+- A dark and a light theme. AeroSync follows the system until you pick one in the rail.
 - Questions and messages appear inside the window instead of in system message boxes.
 - The documentation moved from `docs/` to the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki), and *Help > User Guide* opens it there.
 - Releases come with `checksums.txt`, so a download can be checked.

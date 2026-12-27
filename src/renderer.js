@@ -63,6 +63,7 @@ const el = {
   selectedProfileName: document.getElementById('selectedProfileName'),
   selectedProfileDir: document.getElementById('selectedProfileDir'),
   languageSelect: document.getElementById('languageSelect'),
+  btnTheme: document.getElementById('btnTheme'),
   appVersion: document.getElementById('appVersion'),
   tabs: document.getElementById('tabs'),
   panelUpdate: document.getElementById('panelUpdate'),
@@ -749,6 +750,7 @@ async function loadAndApplyLanguage(code, options = {}) {
   safeSetStoredLanguage(state.i18n.locale);
 
   applyI18nToDom();
+  syncThemeButton();
   syncActionButtons();
   renderProfiles();
   renderActions(state.currentPlan?.actions || []);
@@ -773,6 +775,10 @@ async function loadAndApplyLanguage(code, options = {}) {
   if (!options.silentLog) {
     log(t('log.languageLoaded', { name: state.i18n.name, code: state.i18n.locale }));
   }
+}
+
+function syncThemeButton() {
+  el.btnTheme.textContent = t(theme.current() === 'dark' ? 'theme.dark' : 'theme.light');
 }
 
 async function initI18n() {
@@ -2322,6 +2328,8 @@ function wireEvents() {
     }
   });
 
+  el.btnTheme.addEventListener('click', theme.toggle);
+  window.addEventListener('themechange', syncThemeButton);
   el.btnCheckAppUpdate.addEventListener('click', () => {
     void onCheckAppUpdate();
   });

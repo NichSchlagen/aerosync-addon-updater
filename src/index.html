@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AeroSync Addon Updater</title>
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./theme.js"></script>
   </head>
   <body class="app" data-tab="update" data-stage="tall">
     <aside class="rail">
@@ -15,6 +16,10 @@
         <div>
           <label for="languageSelect" data-i18n="label.language">Language</label>
           <select id="languageSelect"></select>
+        </div>
+        <div>
+          <span id="themeLabel" data-i18n="label.theme">Appearance</span>
+          <button id="btnTheme" type="button" aria-describedby="themeLabel"></button>
         </div>
         <div>
           <span id="appVersion" data-i18n-title="tooltip.appVersion" title="Installed app version">v?</span>

@@ -19,6 +19,19 @@
   color-scheme: dark;
   scrollbar-color: var(--edge) transparent;
 }
+[data-theme=light] {
+  --ground: #d4d2d2;
+  --panel: #e6e4e4;
+  --field: #fff;
+  --line: #bcb9b9;
+  --edge: #6d7379;
+  --ink: #16181b;
+  --soft: #45494e;
+  --link: #0a53c4;
+  --bad: #a81e2b;
+  --good: #17653c;
+  color-scheme: light;
+}
 
 /* Text and spacing grow with the window: 16 px up to a width of 1600 px, 22 px at most. A low window slows that down. */
 html { font-size: clamp(16px, min(.35vw + 10.4px, 1.9vh), 22px); }
@@ -48,8 +61,8 @@ h2 { font: 800 1.125rem/1.25 Montserrat, sans-serif; letter-spacing: -.01em; }
 .btn:disabled { opacity: .55; }
 .btn.small { min-height: 2.25rem; padding: 0 .875rem; }
 
-/* The rail on the left */
-.rail { background: #08090a; color: #fff; display: flex; flex-direction: column; min-height: 0; }
+/* The rail on the left, dark in both themes */
+.rail { background: #08090a; color: #fff; color-scheme: dark; scrollbar-color: #6b727a transparent; display: flex; flex-direction: column; min-height: 0; }
 .word { font: 300 1.375rem/1 Montserrat, sans-serif; padding: 1.625rem 1.375rem 1.5rem; }
 .word b { font-weight: 800; }
 .rail ul { flex: 1; overflow: auto; list-style: none; }

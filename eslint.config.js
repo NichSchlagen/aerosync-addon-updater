@@ -16,5 +16,5 @@ module.exports = [
       'preserve-caught-error': 'off'
     }
   },
-  { files: ['src/**'], languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'readonly', dialogs: 'readonly', viewModel: 'readonly' } } }
+  { files: ['src/**'], languageOptions: { sourceType: 'script', globals: { ...globals.browser, module: 'readonly', dialogs: 'readonly', theme: 'readonly', viewModel: 'readonly' } } }
 ];
