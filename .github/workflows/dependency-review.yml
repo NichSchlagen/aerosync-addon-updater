@@ -1,0 +1,22 @@
+# Dependabot reports what is already in the tree. This refuses what a pull
+# request is about to add, which is the cheaper end to catch it at.
+name: Dependency review
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: moderate
+          # npm lists Electron as a development dependency, but it is most of what
+          # ships. With the default scope, nothing here would ever be checked.
+          fail-on-scopes: runtime, development
