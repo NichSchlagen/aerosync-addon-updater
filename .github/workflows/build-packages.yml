@@ -9,8 +9,39 @@ permissions:
   contents: write
 
 jobs:
+  # The release says what CHANGELOG.md says about this version. It runs first, so a
+  # missing section stops the release before anything is built.
+  notes:
+    name: Release text
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Take the text from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## [$version]" '
+            index($0, v) == 1 { on = 1; next }
+            on && /^(## |\[)/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          cat notes.md
+
+      - name: Upload the text
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: notes.md
+
   build:
     name: ${{ matrix.name }}
+    needs: notes
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
 
@@ -101,6 +132,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
+          body_path: release-assets/notes.md
           files: |
             release-assets/*.AppImage
             release-assets/*.deb
