@@ -38,9 +38,10 @@ restores the state before the last one, for each profile.
 come as one package, and AeroSync finds your products and their activation keys through your
 account.
 
-Also here: a check of all X-Updater aircraft at once; the channels release, beta and alpha;
-optional packages; an ignore list for files you changed yourself; pause, resume and cancel;
-import and export of profiles; a check for new AeroSync versions.
+Also here: a check of all X-Updater aircraft at once; the developer's changelog before you
+install; the channels release, beta and alpha; optional packages; an ignore list for files you
+changed yourself; pause, resume and cancel; import and export of profiles; a check for new
+AeroSync versions.
 
 ## What it does not do
 

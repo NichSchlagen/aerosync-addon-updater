@@ -141,6 +141,8 @@ const el = {
   runDetail: document.getElementById('runDetail'),
   runLive: document.getElementById('runLive'),
   runButtons: document.getElementById('runButtons'),
+  sumVersionCard: document.getElementById('sumVersionCard'),
+  sumVersion: document.getElementById('sumVersion'),
   sumSnapshotCard: document.getElementById('sumSnapshotCard'),
   sumSnapshot: document.getElementById('sumSnapshot'),
   sumUpdate: document.getElementById('sumUpdate'),
@@ -149,6 +151,10 @@ const el = {
   sumDisk: document.getElementById('sumDisk'),
   planWarnings: document.getElementById('planWarnings'),
   planWarningList: document.getElementById('planWarningList'),
+  btnNews: document.getElementById('btnNews'),
+  newsModal: document.getElementById('newsModal'),
+  newsContent: document.getElementById('newsContent'),
+  btnCloseNews: document.getElementById('btnCloseNews'),
   btnDropPlan: document.getElementById('btnDropPlan'),
   optionalPackagesPanel: document.getElementById('optionalPackagesPanel'),
   optionalPackagesList: document.getElementById('optionalPackagesList'),
@@ -1607,10 +1613,13 @@ function renderPlan() {
     return;
   }
 
-  const { actions, optionalPackages, profileId, summary, warnings } = state.currentPlan;
+  const { actions, news, optionalPackages, profileId, summary, warnings } = state.currentPlan;
   const installed = Number(state.profiles.find((item) => item.id === profileId)?.packageVersion || 0);
   const number = (value) => new Intl.NumberFormat(state.i18n.localeTag).format(value);
 
+  el.sumVersionCard.hidden = !summary.version;
+  el.sumVersion.textContent = summary.version || '';
+  el.btnNews.hidden = !news.some((item) => item.notes);
   el.sumSnapshotCard.hidden = summary.snapshotType === 'inibuilds';
   el.sumSnapshot.textContent = installed > 0
     ? t('summary.snapshotChange', { from: installed, to: summary.snapshotNumber })
@@ -1654,6 +1663,7 @@ function usePlan(profileId, planResult) {
     summary: planResult.summary,
     actions: Array.isArray(planResult.actions) ? planResult.actions : [],
     optionalPackages,
+    news: planResult.news || [],
     warnings: Array.isArray(planResult.warnings) ? planResult.warnings : []
   };
   state.actionTable.page = 1;
@@ -2433,6 +2443,14 @@ async function onOptionalPackageSelectionChanged({ target }) {
   await onCheckUpdates();
 }
 
+function onShowNews() {
+  el.newsContent.innerHTML = state.currentPlan.news.map((item) => `
+    <h3>${escapeHtml(item.name)} ${escapeHtml(item.version)}</h3>
+    <p>${escapeHtml(item.notes)}</p>`).join('');
+  el.newsModal.showModal();
+  el.newsContent.scrollTop = 0;
+}
+
 function onDropPlan() {
   state.currentPlan = null;
   syncActionButtons();
@@ -2540,6 +2558,10 @@ function wireEvents() {
   el.planPageSize.addEventListener('change', onPlanPageSizeChanged);
   el.btnPlanPrev.addEventListener('click', onPlanPrevPage);
   el.btnPlanNext.addEventListener('click', onPlanNextPage);
+  el.btnNews.addEventListener('click', onShowNews);
+  el.btnCloseNews.addEventListener('click', () => {
+    el.newsModal.close();
+  });
   el.btnDropPlan.addEventListener('click', onDropPlan);
   el.btnClearLog.addEventListener('click', onClearLog);
   el.btnExportDiagnostics.addEventListener('click', () => {

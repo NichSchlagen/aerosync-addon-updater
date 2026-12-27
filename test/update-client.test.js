@@ -16,6 +16,19 @@ function tempDir(t) {
   return dir;
 }
 
+// Answers like a server with these products, whose packages all have these files.
+function serve(t, products, files) {
+  const answers = {
+    '/api/v2/service/auth/consumers': { token: 'token' },
+    '/api/v2/experimental/updates': products,
+    '/files': files.map((file) => ({ ...file, _links: { 'xu:data': { href: '/data' } } }))
+  };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname } = new URL(url);
+    return pathname === '/data' ? new Response('new') : Response.json(answers[pathname]);
+  });
+}
+
 // Plans an update of a folder with these files against a server with these entries.
 async function plan(t, onDisk, serverFiles) {
   const productDir = tempDir(t);
@@ -24,14 +37,9 @@ async function plan(t, onDisk, serverFiles) {
     fs.writeFileSync(path.join(productDir, name), text);
   }
 
-  const answers = {
-    '/api/v2/service/auth/consumers': { token: 'token' },
-    '/api/v2/experimental/updates': [{
-      id: '1', name: 'A320', snapshots: [{ type: 'release', number: 89, _links: { 'xu:files': { href: '/files' } } }]
-    }],
-    '/files': serverFiles.map((file) => ({ ...file, _links: { 'xu:data': { href: '/data' } } }))
-  };
-  t.mock.method(globalThis, 'fetch', async (url) => Response.json(answers[new URL(url).pathname]));
+  serve(t, [{
+    id: '1', name: 'A320', snapshots: [{ type: 'release', number: 89, _links: { 'xu:files': { href: '/files' } } }]
+  }], serverFiles);
 
   const client = new UpdateClient({ tempDir: productDir, snapshotDir: productDir });
   t.after(() => client.destroy());
@@ -74,15 +82,7 @@ async function installAndRollBack(t, onDisk, packageDirs, installProfile = {}) {
     id: String(id), name: `Package ${id}`, location: { path: dir },
     snapshots: [{ type: 'release', number: 2, _links: { 'xu:files': { href: '/files' } } }]
   }));
-  const answers = {
-    '/api/v2/service/auth/consumers': { token: 'token' },
-    '/api/v2/experimental/updates': [{ ...root, subProducts }],
-    '/files': [{ location: 'a.txt', state: 'UPDATE', size: 3, hash: md5('new'), _links: { 'xu:data': { href: '/data' } } }]
-  };
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const { pathname } = new URL(url);
-    return pathname === '/data' ? new Response('new') : Response.json(answers[pathname]);
-  });
+  serve(t, [{ ...root, subProducts }], [{ location: 'a.txt', state: 'UPDATE', size: 3, hash: md5('new') }]);
 
   const client = new UpdateClient({ tempDir: tempDir(t), snapshotDir: tempDir(t) });
   t.after(() => client.destroy());
@@ -126,4 +126,34 @@ test('a plan for another folder is not installed', async (t) => {
     assert.deepEqual(error.files, onDisk);
     return true;
   });
+});
+
+test('a plan says what is new in the packages it changes', async (t) => {
+  const productDir = tempDir(t);
+  fs.mkdirSync(path.join(productDir, 'plugins/cef'), { recursive: true });
+  const product = (name, dir, texts) => ({
+    id: name, name, location: { path: dir },
+    snapshots: [{ type: 'release', number: 89, ...texts, _links: { 'xu:files': { href: '/files' } } }]
+  });
+  serve(t, [{
+    ...product('A320', '', { shortDesc: ' 1.7.6\n', fullDesc: '1.7.6:\n* doors\n' }),
+    subProducts: [product('CEF', 'plugins/cef', { shortDesc: '1.7.4-2694' })]
+  }], [{ location: 'a.txt', state: 'UPDATE', size: 3, hash: md5('new') }]);
+
+  const client = new UpdateClient({ tempDir: productDir, snapshotDir: productDir });
+  t.after(() => client.destroy());
+  const check = () => client.createUpdatePlan({
+    id: 'p', name: 'A320', host: 'https://example.com', login: 'me', licenseKey: 'key', productDir, packageVersion: 88, ignoreList: []
+  }, {});
+  const aircraft = { name: 'A320', version: '1.7.6', notes: '1.7.6:\n* doors' };
+  const cef = { name: 'CEF', version: '1.7.4-2694', notes: '' };
+
+  const both = await check();
+  assert.equal(both.summary.version, '1.7.6');
+  assert.deepEqual(both.news, [aircraft, cef]);
+
+  fs.writeFileSync(path.join(productDir, 'a.txt'), 'new');
+  const one = await check();
+  assert.equal(one.summary.version, '1.7.6');
+  assert.deepEqual(one.news, [cef]);
 });

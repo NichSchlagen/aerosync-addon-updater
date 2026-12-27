@@ -55,8 +55,12 @@ function plan(profile) {
     planId: 'plan-1',
     summary: {
       snapshotType: isIniBuilds ? 'inibuilds' : 'release', snapshotNumber: 124, fileCount: 700, deleteCount: 20,
-      downloadSize: 5e8, downloadSizeKnown: 5e8, downloadSizeEstimatedMax: 5e8, downloadSizeUnknownCount: 0, diskSize: 9e8
+      downloadSize: 5e8, downloadSizeKnown: 5e8, downloadSizeEstimatedMax: 5e8, downloadSizeUnknownCount: 0, diskSize: 9e8,
+      ...(isIniBuilds ? {} : { version: '1.7.6' })
     },
+    ...(isIniBuilds ? {} : {
+      news: [{ name: 'A320', version: '1.7.6', notes: '1.7.6:\n* <b>doors</b>' }, { name: 'CEF', version: '1.7.4-2694', notes: '' }]
+    }),
     actions: ACTIONS,
     warnings: ['One optional package was not detected.'],
     optionalPackages: isIniBuilds ? [] : [
@@ -515,6 +519,46 @@ test('the results follow the language', async () => {
   await ui.until("btnNewProfile.textContent === 'Neues Profil'");
   await ui.until("btnCheckAll.textContent === 'Alle prüfen'");
   assert.deepEqual((await rail()).slice(1), ['Update bereit, 477 MB', 'iniBuilds, nicht geprüft']);
+});
+
+test('the plan says what is new', async () => {
+  await checkAll();
+  await pick(1);
+  assert.equal(await ui.run('sumVersion.textContent'), '1.7.6');
+  await ui.run('btnNews.focus(); btnNews.click()');
+  assert.equal(await ui.run('newsModal.open'), true);
+  assert.equal(await ui.run('document.activeElement.id'), 'newsContent');
+  const text = await ui.run('newsContent.innerText');
+  assert.match(text, /A320\s+1\.7\.6\s+1\.7\.6:\n\* <b>doors<\/b>/);
+  assert.match(text, /CEF\s+1\.7\.4-2694/);
+  await ui.run('btnCloseNews.click()');
+  assert.equal(await ui.run('newsModal.open'), false);
+  assert.equal(await ui.run('document.activeElement.id'), 'btnNews');
+});
+
+test('without a version or a text nothing is offered', async () => {
+  const shown = () => ui.run('[sumVersionCard, btnNews].map((item) => item.checkVisibility())');
+  await ui.check();
+  assert.deepEqual(await shown(), [true, true]);
+  ui.onCheck = (profile) => {
+    const result = plan(profile);
+    return { ...result, summary: { ...result.summary, version: '' }, news: [{ name: 'CEF', version: '1.7.4', notes: '' }] };
+  };
+  await ui.check();
+  await ui.until('!sumVersionCard.checkVisibility()');
+  assert.deepEqual(await shown(), [false, false]);
+  ui.onCheck = null;
+  await pick(2);
+  await ui.check();
+  assert.deepEqual(await shown(), [false, false]);
+});
+
+test('Escape closes the text and not the installation', async () => {
+  await ui.startInstall();
+  await ui.run('btnNews.click()');
+  // What the page handles does not reach the native menu.
+  assert.equal(await ui.run("newsContent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))"), false);
+  assert.deepEqual(await ui.run('[newsModal.open, dialogs.isOpen(), state.installRunning]'), [false, false, true]);
 });
 
 test('a plan the engine has dropped is not offered', async () => {

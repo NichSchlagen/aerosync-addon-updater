@@ -12,6 +12,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 ### Added
 
 - *Check all* checks every aircraft in one go, and the profile list shows where an update waits. Select an aircraft to see its plan at once. iniBuilds aircraft are left out.
+- The plan shows the version of an X-Updater update, and *What is new?* opens the developer's changelog before you install.
 - AeroSync checks the free disk space before an installation, including the backup, and does not start one that will not fit.
 - AeroSync warns before an installation or a rollback while X-Plane is running.
 

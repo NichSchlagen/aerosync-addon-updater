@@ -109,6 +109,7 @@
               <section>
                 <h2 data-i18n="panel.summary">This update</h2>
                 <dl>
+                  <div id="sumVersionCard"><dt data-i18n="summary.version">Version</dt><dd id="sumVersion"></dd></div>
                   <div id="sumSnapshotCard"><dt data-i18n="summary.snapshot">Snapshot</dt><dd id="sumSnapshot"></dd></div>
                   <div><dt data-i18n="table.filterUpdate">Update</dt><dd id="sumUpdate"></dd></div>
                   <div><dt data-i18n="table.filterDelete">Delete</dt><dd id="sumDelete"></dd></div>
@@ -124,6 +125,7 @@
                 <h2 data-i18n="panel.optionalPackages">Optional packages</h2>
                 <div id="optionalPackagesList"></div>
               </section>
+              <button id="btnNews" class="link" type="button" data-i18n="btn.news">What is new?</button>
               <button id="btnDropPlan" class="link" type="button" data-i18n="btn.dropPlan">Choose another kind of check</button>
             </aside>
           </section>
@@ -234,6 +236,14 @@
       <div class="acts">
         <button id="btnOpenReleaseNotesPage" class="btn main fill" type="button" data-i18n="btn.openReleasePage">Open release page</button>
         <button id="btnCloseReleaseNotes" class="btn fill" type="button" data-i18n="btn.close">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="newsModal" class="release-notes" aria-labelledby="newsTitle">
+      <h2 id="newsTitle" data-i18n="btn.news">What is new?</h2>
+      <div id="newsContent" class="release-notes-content news" tabindex="0"></div>
+      <div class="acts">
+        <button id="btnCloseNews" class="btn fill" type="button" data-i18n="btn.close">Close</button>
       </div>
     </dialog>
 

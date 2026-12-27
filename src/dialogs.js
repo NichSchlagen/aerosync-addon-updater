@@ -40,9 +40,15 @@ window.dialogs = (() => {
   byId('askClose').addEventListener('click', () => close());
   // Handled here, so that Escape does not reach the native menu, where it cancels the installation.
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && box.open) {
+    const other = document.querySelector('dialog[open]');
+    if (event.key === 'Escape' && other) {
       event.preventDefault();
-      close();
+      // A question can open on top of another dialog.
+      if (box.open) {
+        close();
+      } else {
+        other.close();
+      }
     }
   });
 
