@@ -43,4 +43,4 @@ to submit your report confidentially.
 ## General Security Design
 
 For details on how AeroSync handles credentials, file integrity, and local
-storage, see [docs/data-and-security.md](docs/data-and-security.md).
+storage, see [Data and Security](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Data-and-Security) in the wiki.

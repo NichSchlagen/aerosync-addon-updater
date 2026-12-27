@@ -50,7 +50,7 @@ const APP_UPDATE_REPO = {
 
 const APP_UPDATE_RELEASES_URL = `https://github.com/${APP_UPDATE_REPO.owner}/${APP_UPDATE_REPO.repo}/releases`;
 const APP_UPDATE_API_LATEST_URL = `https://api.github.com/repos/${APP_UPDATE_REPO.owner}/${APP_UPDATE_REPO.repo}/releases/latest`;
-const APP_DOCS_URL = `https://github.com/${APP_UPDATE_REPO.owner}/${APP_UPDATE_REPO.repo}/blob/main/docs/user-guide.md`;
+const APP_DOCS_URL = `https://github.com/${APP_UPDATE_REPO.owner}/${APP_UPDATE_REPO.repo}/wiki/User-Guide`;
 const PROFILE_EXPORT_SCHEMA = 'aerosync.profiles.v1';
 const DIAGNOSTICS_EXPORT_SCHEMA = 'aerosync.diagnostics.v1';
 

@@ -67,6 +67,8 @@ in the pull request what you tried by hand, with which provider.
 3. Commit as `chore(release): X.Y.Z`.
 4. Tag it with `git tag -s vX.Y.Z -m "vX.Y.Z"` and push the commit and the tag.
 
+Then bring the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki) up to the new version.
+
 The tag builds the AppImage, deb, rpm, Windows setup and Windows portable, and publishes them
 with the version's section of the changelog as the text. The app shows that text to users when
 it finds the update.

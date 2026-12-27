@@ -5,13 +5,13 @@ This app is designed for managing multiple aircraft profiles in one place.
 
 ## Documentation
 
-Full documentation is available in [`docs/`](./docs/README.md):
+The documentation is in the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki):
 
-- Getting Started
-- User Guide
-- Update Engine internals
-- Data, storage, and security
-- Troubleshooting
+- [Getting Started](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Getting-Started)
+- [User Guide](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/User-Guide)
+- [Troubleshooting](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Troubleshooting)
+- [Data and Security](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Data-and-Security)
+- [Update Engine](https://github.com/NichSchlagen/aerosync-addon-updater/wiki/Update-Engine)
 
 ## What This App Does
 

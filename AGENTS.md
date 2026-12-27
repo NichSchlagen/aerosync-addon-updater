@@ -42,8 +42,8 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
 - `languages/en.json`, `languages/de.json`: UI strings.
 - `.github/workflows/build-packages.yml`: release builds and artifact upload.
 - `CONTRIBUTING.md`: commits, changelog, checks and releases. It applies to coding agents too.
-- `docs/`: end-user and contributor documentation.
-- `docs/inibuilds-renderer-api-analysis.md`: reverse-engineering notes on the iniBuilds/iniManager API (reference doc).
+- [Wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki): end-user documentation, update engine internals and reverse-engineering notes on the iniBuilds API. It describes the latest release.
+- `docs/user-guide.md`: only a link to the wiki. The Help menu of 2.1.3 and older opens it, so it must stay.
 
 ## Architecture Invariants (Do Not Break)
 1. `fresh` and `repair` are mutually exclusive.
@@ -82,7 +82,7 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
   - `src/renderer.js` (`collectProfileFromForm`, `fillForm`, dirty-check logic)
   - `src/index.html` (form fields)
   - `languages/*.json` (labels, placeholders, alerts)
-  - `docs/user-guide.md` and, when relevant, `docs/data-and-security.md`
+  - the wiki pages User Guide and, when relevant, Data and Security (see Documentation Requirement)
 - Preserve backward compatibility for stored `profiles.json` where possible.
 
 ### IPC or Main/Renderer Contract Changes
@@ -98,7 +98,7 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
   - Avoid regressions in detection logic or `since` handling.
   - Ignore filtering may remove actions only; it must not corrupt plan summary semantics.
   - Install cancel/pause must remain responsive.
-- Any behavior change must be reflected in `docs/update-engine.md`.
+- Any behavior change must be reflected in the wiki page Update Engine (see Documentation Requirement).
 
 ### iniBuilds Engine Changes
 - Be extra careful in `lib/inibuilds-client.js`:
@@ -109,7 +109,7 @@ The goal is to keep coding-agent changes safe, consistent, and free of functiona
   - Per-file CRC32 verification after extraction must not be bypassed.
   - The plan-level ZIP validation fallback (MD5 mismatch but ZIP matches plan) must not be removed.
   - `AtomicFile` usage (via `lib/atomic-file.js`) for JSON writes must not be replaced with direct `fs.writeFile`.
-- Any behavior change must be reflected in `docs/update-engine.md`.
+- Any behavior change must be reflected in the wiki page Update Engine (see Documentation Requirement).
 
 ### i18n Changes
 - Add new UI strings to both `languages/en.json` and `languages/de.json`.
@@ -150,11 +150,12 @@ If any check cannot be run locally (including manual smoke checks), explicitly s
 - `.blockmap` files are intentionally not published as release assets.
 
 ## Documentation Requirement
-When behavior changes, update matching docs:
-- User flow: `docs/user-guide.md`
-- Engine internals: `docs/update-engine.md`
-- Storage/security: `docs/data-and-security.md`
-- Operational issues: `docs/troubleshooting.md`
+The documentation is in the wiki, which has its own git repository and cannot be part of a pull request.
+When behavior changes, name the affected pages in the pull request. They are updated with the release:
+- User flow: User Guide
+- Engine internals: Update Engine
+- Storage/security: Data and Security
+- Operational issues: Troubleshooting
 
 ## Non-Goals / Avoid
 - Do not add unnecessary runtime dependencies.

@@ -12,6 +12,7 @@ Up to 2.1.3 this is a summary. The linked release notes have the details.
 ### Changed
 
 - AeroSync runs on Electron 43, up from 41.
+- The documentation moved from `docs/` to the [wiki](https://github.com/NichSchlagen/aerosync-addon-updater/wiki), and *Help > User Guide* opens it there.
 
 ## [2.1.3] - 2026-05-02
 
