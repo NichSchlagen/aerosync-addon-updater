@@ -26,6 +26,7 @@ const MENU_ACTIONS = Object.freeze({
   PROFILE_EXPORT: 'profile:export',
   PROFILE_OPEN_DIR: 'profile:open-dir',
   UPDATES_CHECK: 'updates:check',
+  UPDATES_CHECK_ALL: 'updates:check-all',
   UPDATES_INSTALL: 'updates:install',
   UPDATES_PAUSE_RESUME: 'updates:pause-resume',
   UPDATES_CANCEL: 'updates:cancel',
@@ -38,6 +39,8 @@ const menuState = {
   hasProfile: false,
   hasPlan: false,
   checkRunning: false,
+  canCheckAll: false,
+  checkAllRunning: false,
   installRunning: false,
   rollbackRunning: false,
   installPaused: false,
@@ -349,6 +352,10 @@ function applyMenuState() {
   updateMenuItem(menu, 'file.openProductDir', { enabled: menuState.hasProfile && !lockProfile });
 
   updateMenuItem(menu, 'action.checkUpdates', { enabled: updatesCheckEnabled });
+  updateMenuItem(menu, 'action.checkAll', {
+    enabled: menuState.canCheckAll,
+    label: menuState.checkAllRunning ? 'Stop Checking' : 'Check All Aircraft'
+  });
   updateMenuItem(menu, 'action.installUpdates', { enabled: checkEnabled && menuState.hasPlan });
   updateMenuItem(menu, 'action.pauseResume', {
     enabled: menuState.installRunning,
@@ -375,6 +382,14 @@ function updateMenuState(nextState = {}) {
 
   if (Object.prototype.hasOwnProperty.call(nextState, 'checkRunning')) {
     menuState.checkRunning = Boolean(nextState.checkRunning);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(nextState, 'canCheckAll')) {
+    menuState.canCheckAll = Boolean(nextState.canCheckAll);
+  }
+
+  if (Object.prototype.hasOwnProperty.call(nextState, 'checkAllRunning')) {
+    menuState.checkAllRunning = Boolean(nextState.checkAllRunning);
   }
 
   if (Object.prototype.hasOwnProperty.call(nextState, 'installRunning')) {
@@ -450,6 +465,12 @@ function buildApplicationMenu() {
           label: 'Check Updates',
           accelerator: 'F5',
           click: () => dispatchMenuAction(MENU_ACTIONS.UPDATES_CHECK)
+        },
+        {
+          id: 'action.checkAll',
+          label: 'Check All Aircraft',
+          accelerator: 'Shift+F5',
+          click: () => dispatchMenuAction(MENU_ACTIONS.UPDATES_CHECK_ALL)
         },
         {
           id: 'action.installUpdates',

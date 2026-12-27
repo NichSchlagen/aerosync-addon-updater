@@ -5,6 +5,8 @@ const PROVIDER_DEFAULT_HOSTS = Object.freeze({
   inibuilds: INIBUILDS_DEFAULT_HOST
 });
 const LANGUAGE_STORAGE_KEY = 'aerosync.language';
+// The engines drop a plan after 30 minutes. The rest is time to read it.
+const CHECK_MAX_AGE_MS = 25 * 60 * 1000;
 const ACTION_TABLE_MAX_ROWS = 600;
 const ACTION_TABLE_PAGE_SIZES = [50, 100, 200, 300, 600];
 const UPDATE_PROVIDERS = new Set(['xupdater', 'inibuilds']);
@@ -17,6 +19,7 @@ const MENU_ACTIONS = Object.freeze({
   PROFILE_EXPORT: 'profile:export',
   PROFILE_OPEN_DIR: 'profile:open-dir',
   UPDATES_CHECK: 'updates:check',
+  UPDATES_CHECK_ALL: 'updates:check-all',
   UPDATES_INSTALL: 'updates:install',
   UPDATES_PAUSE_RESUME: 'updates:pause-resume',
   UPDATES_CANCEL: 'updates:cancel',
@@ -32,6 +35,10 @@ const state = {
   profiles: [],
   selectedProfileId: null,
   currentPlan: null,
+  // The last result of each profile, by its id: { status, result, at }.
+  checks: new Map(),
+  // While all are checked: { index, total, isStopping }.
+  checkAll: null,
   inibuildsProducts: [],
   optionalPackageSelection: {},
   actionTable: {
@@ -110,6 +117,7 @@ const el = {
   optRepair: document.getElementById('optRepair'),
   freshHint: document.getElementById('freshHint'),
 
+  btnCheckAll: document.getElementById('btnCheckAll'),
   btnNewProfile: document.getElementById('btnNewProfile'),
   btnDeleteProfile: document.getElementById('btnDeleteProfile'),
   btnCheckAppUpdate: document.getElementById('btnCheckAppUpdate'),
@@ -831,7 +839,9 @@ function syncNativeMenuState() {
   const snapshot = {
     hasProfile: Boolean(getSelectedProfile()),
     hasPlan: Boolean(state.currentPlan && Array.isArray(state.currentPlan.actions) && state.currentPlan.actions.length > 0),
-    checkRunning: state.checkRunning || state.preflightRunning,
+    checkRunning: state.checkRunning || state.preflightRunning || Boolean(state.checkAll),
+    canCheckAll: !el.btnCheckAll.disabled,
+    checkAllRunning: Boolean(state.checkAll),
     installRunning: state.installRunning,
     rollbackRunning: state.rollbackRunning,
     installPaused: state.installPaused,
@@ -850,12 +860,16 @@ function syncNativeMenuState() {
 }
 
 function isBusy() {
-  return state.installRunning || state.checkRunning || state.rollbackRunning || state.preflightRunning;
+  return state.installRunning || state.checkRunning || state.rollbackRunning || state.preflightRunning || Boolean(state.checkAll);
 }
 
 function syncActionButtons() {
   const lockProfileUi = isBusy();
   el.btnCheckAppUpdate.disabled = lockProfileUi || state.appUpdateRunning;
+  el.btnCheckAll.disabled = !state.checkAll && (lockProfileUi || state.profiles.length === 0);
+  el.btnCheckAll.textContent = !state.checkAll
+    ? t('btn.checkAll')
+    : t(state.checkAll.isStopping ? 'btn.stopping' : 'btn.stopCheckAll', state.checkAll);
   el.btnNewProfile.disabled = lockProfileUi;
   el.btnSaveProfile.disabled = lockProfileUi;
   el.btnDeleteProfile.disabled = lockProfileUi;
@@ -876,7 +890,7 @@ function syncActionButtons() {
 function getPhase() {
   return viewModel.bandPhase({
     hasProfile: Boolean(getSelectedProfile()),
-    checkRunning: state.checkRunning,
+    checkRunning: state.checkRunning || state.checks.get(state.selectedProfileId)?.status === 'checking',
     installRunning: state.installRunning,
     installPaused: state.installPaused,
     rollbackRunning: state.rollbackRunning,
@@ -914,7 +928,7 @@ function syncBand() {
   const phase = getPhase();
   const buttons = viewModel.bandButtons(phase, state.rollbackAvailable);
   const { main, also } = buttons;
-  const disabled = buttons.disabled || state.preflightRunning;
+  const disabled = buttons.disabled || state.preflightRunning || Boolean(state.checkAll);
   const focused = document.activeElement;
   const wasMain = focused.matches('#runButtons .main');
 
@@ -1439,13 +1453,44 @@ function renderProfiles() {
     li.innerHTML = `
       <button type="button" class="prof fill" aria-current="${profile.id === state.selectedProfileId}"${isBusy() ? ' disabled' : ''}>
         <strong>${escapeHtml(profile.name)}</strong>
-        <span>${escapeHtml(t(profile.provider === 'inibuilds' ? 'provider.inibuilds' : 'provider.xupdater'))}</span>
+        <span></span>
       </button>
     `;
     li.firstElementChild.addEventListener('click', () => {
       void onSelectProfile(profile);
     });
     el.profileList.append(li);
+  }
+  syncProfileLines();
+}
+
+function syncProfileLines() {
+  el.profileList.querySelectorAll('.prof').forEach((button, at) => {
+    const profile = state.profiles[at];
+    const { status = '', result } = state.checks.get(profile.id) || {};
+    button.dataset.check = status;
+    button.lastElementChild.textContent = status
+      ? t(`check.${status}`, { download: status === 'plan' ? formatDownload(result.summary) : '' })
+      : t(profile.provider === 'inibuilds' ? 'provider.inibuilds' : 'provider.xupdater');
+  });
+}
+
+function setCheck(profileId, check) {
+  if (check) {
+    state.checks.set(profileId, check);
+  } else {
+    state.checks.delete(profileId);
+  }
+  syncProfileLines();
+}
+
+// Shows what an earlier check has found, as if it had just run.
+function showCheck(profileId) {
+  const { status, result, at } = state.checks.get(profileId) || {};
+  if (status === 'plan' && Date.now() - at < CHECK_MAX_AGE_MS) {
+    usePlan(profileId, result);
+  } else if (status === 'current' || status === 'failed') {
+    state.outcome = status;
   }
 }
 
@@ -1458,6 +1503,7 @@ async function onSelectProfile(profile) {
   clearPlan();
   fillForm(profile);
   renderProfiles();
+  showCheck(profile.id);
   state.rollbackAvailable = false;
   syncActionButtons();
   el.profileList.querySelector('[aria-current=true]').focus();
@@ -1481,6 +1527,7 @@ async function loadProfiles() {
 
   clearPlan();
   renderProfiles();
+  showCheck(state.selectedProfileId);
   syncActionButtons();
   await refreshRollbackInfo();
 }
@@ -1498,6 +1545,7 @@ async function saveProfile() {
   const result = await window.aeroApi.saveProfile(profile);
   state.profiles = result.allProfiles;
   state.selectedProfileId = result.profile.id;
+  state.checks.delete(result.profile.id);
   renderProfiles();
   fillForm(result.profile);
   if (transientCredentials) {
@@ -1578,6 +1626,118 @@ function renderPlan() {
   renderActions(actions);
 }
 
+// Checks one profile and remembers the result for the list of profiles.
+async function requestPlan(profile, options, credentials) {
+  setCheck(profile.id, { status: 'checking' });
+  syncActionButtons();
+  try {
+    const result = await window.aeroApi.checkUpdates({ profileId: profile.id, options, credentials });
+    const status = result.actions.length > 0 ? 'plan' : 'current';
+    // A plan that repairs or reinstalls is no update, and must not come back by accident.
+    setCheck(profile.id, options.fresh || options.repair ? null : { status, result, at: Date.now() });
+    return result;
+  } catch (error) {
+    setCheck(profile.id, { status: 'failed' });
+    throw error;
+  }
+}
+
+function usePlan(profileId, planResult) {
+  const optionalPackages = Array.isArray(planResult.optionalPackages)
+    ? planResult.optionalPackages
+    : [];
+  syncOptionalSelectionFromPlan(optionalPackages);
+
+  state.currentPlan = {
+    planId: planResult.planId,
+    profileId,
+    summary: planResult.summary,
+    actions: Array.isArray(planResult.actions) ? planResult.actions : [],
+    optionalPackages,
+    warnings: Array.isArray(planResult.warnings) ? planResult.warnings : []
+  };
+  state.actionTable.page = 1;
+  state.outcome = state.currentPlan.actions.length === 0 ? 'current' : '';
+  renderPlan();
+}
+
+function typedCredentials() {
+  return {
+    login: el.login.value.trim(),
+    licenseKey: el.licenseKey.value.trim(),
+    password: el.password.value.trim()
+  };
+}
+
+// One after the other, so that one server does not get every request at once.
+async function onCheckAll() {
+  if (state.checkAll) {
+    state.checkAll.isStopping = true;
+    syncActionButtons();
+    return;
+  }
+
+  if (isBusy() || state.profiles.length === 0) {
+    return;
+  }
+
+  const run = { index: 0, total: 0, isStopping: false };
+  state.checkAll = run;
+  const checked = [];
+  try {
+    if (getSelectedProfile()) {
+      await ensureProfileSaved();
+    }
+
+    const credentialsFor = (profile) => (profile.id === state.selectedProfileId ? typedCredentials() : undefined);
+    const wanted = state.profiles.filter((profile) => {
+      const reason = viewModel.whyUnchecked(profile, credentialsFor(profile) || {});
+      if (reason) {
+        setCheck(profile.id, { status: reason });
+      }
+      return !reason;
+    });
+    run.total = wanted.length;
+
+    for (const profile of wanted) {
+      if (run.isStopping) {
+        break;
+      }
+
+      run.index += 1;
+      checked.push(profile.id);
+      const isSelected = profile.id === state.selectedProfileId;
+      if (isSelected) {
+        clearPlan();
+      }
+      log(t('log.checkStarted', { name: profile.name }));
+      try {
+        await requestPlan(profile, {
+          beta: profile.channel === 'beta', alpha: profile.channel === 'alpha', fresh: false, repair: false
+        }, credentialsFor(profile));
+      } catch (error) {
+        log(t('log.checkFailed', { name: profile.name, message: error.message }));
+      }
+      if (isSelected) {
+        showCheck(profile.id);
+      }
+    }
+  } catch (error) {
+    log(t('log.saveError', { message: error.message }));
+    tell('alert.saveFailed', { message: error.message });
+  } finally {
+    state.checkAll = null;
+    syncActionButtons();
+  }
+
+  if (checked.length > 0) {
+    const count = (status) => checked.filter((id) => state.checks.get(id)?.status === status).length;
+    const text = t('log.allChecked', { checked: checked.length, updates: count('plan'), failed: count('failed') });
+    log(text);
+    el.runLive.textContent = text;
+  }
+}
+
 async function onCheckUpdates() {
   if (isBusy()) {
     return;
@@ -1609,33 +1769,9 @@ async function onCheckUpdates() {
       log(t('log.repairModeEnabled'));
     }
 
-    const planResult = await window.aeroApi.checkUpdates({
-      profileId: profile.id,
-      options,
-      credentials: {
-        login: el.login.value.trim(),
-        licenseKey: el.licenseKey.value.trim(),
-        password: el.password.value.trim()
-      }
-    });
-
+    const planResult = await requestPlan(profile, options, typedCredentials());
     applyIniBuildsProductsFromPlan(planResult);
-    const optionalPackages = Array.isArray(planResult.optionalPackages)
-      ? planResult.optionalPackages
-      : [];
-    syncOptionalSelectionFromPlan(optionalPackages);
-
-    state.currentPlan = {
-      planId: planResult.planId,
-      profileId: profile.id,
-      summary: planResult.summary,
-      actions: Array.isArray(planResult.actions) ? planResult.actions : [],
-      optionalPackages,
-      warnings: Array.isArray(planResult.warnings) ? planResult.warnings : []
-    };
-    state.actionTable.page = 1;
-    state.outcome = state.currentPlan.actions.length === 0 ? 'current' : '';
-    renderPlan();
+    usePlan(profile.id, planResult);
 
     const provider = normalizeProvider(el.provider.value, 'xupdater');
     const selectedIniBuildsProductId = Number(el.inibuildsProductId && el.inibuildsProductId.value
@@ -1649,6 +1785,7 @@ async function onCheckUpdates() {
       && state.currentPlan.actions.length === 0
     ) {
       state.outcome = '';
+      setCheck(profile.id, null);
       showTab('settings');
       setNote('hint.inibuildsSelectProduct');
       log(t('log.hintPrefix', { message: t('hint.inibuildsSelectProduct') }));
@@ -1750,6 +1887,8 @@ async function onInstallUpdates() {
     state.progressDetail = t('progress.meta', { index: 0, total: state.currentPlan.actions.length });
     state.installRunning = true;
     state.installPaused = false;
+    // Whatever happens now, the result of the check no longer fits.
+    setCheck(state.currentPlan.profileId, null);
     showTab('update');
     renderPlan();
     syncActionButtons();
@@ -1787,6 +1926,7 @@ async function onInstallUpdates() {
       }
     }
 
+    setCheck(state.currentPlan.profileId, { status: 'current' });
     clearPlan();
     state.outcome = 'done';
     state.note = { key: 'band.done.files', vars: { updated: result.updated, deleted: result.deleted } };
@@ -1917,6 +2057,7 @@ async function onRollbackLastInstall() {
 
   try {
     state.rollbackRunning = true;
+    setCheck(selected.id, null);
     state.outcome = '';
     state.note = null;
     showTab('update');
@@ -2118,6 +2259,7 @@ async function onImportProfilesFromMenu() {
     fillForm(selected || null);
 
     clearPlan();
+    state.checks.clear();
     renderProfiles();
     syncActionButtons();
     void refreshRollbackInfo();
@@ -2193,6 +2335,9 @@ async function handleMenuAction(action) {
       return;
     case MENU_ACTIONS.UPDATES_CHECK:
       await onCheckUpdates();
+      return;
+    case MENU_ACTIONS.UPDATES_CHECK_ALL:
+      await onCheckAll();
       return;
     case MENU_ACTIONS.UPDATES_INSTALL:
       await onInstallUpdates();
@@ -2295,6 +2440,9 @@ function onDropPlan() {
 }
 
 function wireEvents() {
+  el.btnCheckAll.addEventListener('click', () => {
+    void onCheckAll();
+  });
   el.btnNewProfile.addEventListener('click', () => {
     void onCreateNewProfile();
   });

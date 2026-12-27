@@ -74,6 +74,7 @@ const ui = {
   failures: new Map(),
   install: null,
   preflight: null,
+  onCheck: null,
 
   run: (js) => win.webContents.executeJavaScript(js),
   async until(js) {
@@ -139,7 +140,7 @@ const answers = {
   'i18n:load': ({ code }) => ({ ...language(code).meta, messages: language(code).messages }),
   'app:get-version': () => '2.2.0',
   'app:update-check': () => ({ status: 'available', currentVersion: '2.2.0', latestVersion: '2.3.0', releaseUrl: 'https://example.com', releaseBodyHtml: '<h2>New</h2>' }),
-  'updates:check': ({ profileId }) => plan(ui.profiles.find((item) => item.id === profileId)),
+  'updates:check': ({ profileId }) => (ui.onCheck ?? plan)(ui.profiles.find((item) => item.id === profileId)),
   'updates:preflight': () => ui.preflight,
   'updates:install': () => new Promise((resolve, reject) => {
     ui.install = { resolve, reject };
@@ -409,6 +410,149 @@ test('one main button per phase', async () => {
   assert.equal(await buttons(), 'btnCheck! btnRollback');
 });
 
+const rail = () => ui.run("[...document.querySelectorAll('#profileList span')].map((item) => item.textContent)");
+const phase = () => ui.run('document.body.dataset.phase');
+const checked = () => ui.called('updates:check').map((call) => call.payload.profileId);
+async function checkAll() {
+  await ui.run('btnCheckAll.click()');
+  await ui.until('state.checkAll === null');
+}
+
+test('checking all shows where an update waits', async () => {
+  ui.onCheck = (profile) => (profile.id === 'two' ? { ...plan(profile), actions: [] } : { ...plan(profile), planId: `plan-${profile.id}` });
+  assert.deepEqual(await rail(), ['X-Updater', 'X-Updater', 'iniBuilds']);
+  await checkAll();
+  assert.deepEqual(await rail(), ['Update ready, 477 MB', 'Up to date', 'iniBuilds, not checked']);
+  assert.deepEqual(checked(), ['one', 'two']);
+  assert.equal(await phase(), 'plan');
+
+  await pick(1);
+  assert.equal(await phase(), 'current');
+  await pick(0);
+  assert.equal(await phase(), 'plan');
+  assert.equal(checked().length, 2);
+  await ui.clickInstall();
+  assert.equal(ui.called('updates:install')[0].payload.planId, 'plan-one');
+  await ui.finishInstall(DONE);
+  assert.equal((await rail())[0], 'Up to date');
+
+  await ui.run('btnRollback.click()');
+  await ui.until('dialogs.isOpen()');
+  await ui.run('askYes.click()');
+  await ui.until("packageVersion.value === '118'");
+  assert.equal((await rail())[0], 'X-Updater');
+});
+
+test('one failed check does not stop the others', async () => {
+  ui.profiles.push({ ...PROFILE, id: 'bare', name: 'No login', productDir: 'D:\\Bare', rememberAuth: false, login: '', licenseKey: '' });
+  await ui.reload();
+  ui.failNext('updates:check', 'Server says no');
+  await checkAll();
+  assert.deepEqual(await rail(), ['Check failed', 'Update ready, 477 MB', 'iniBuilds, not checked', 'Credentials missing']);
+  assert.equal(await ui.run('dialogs.isOpen()'), false);
+  assert.match(await ui.run('logBox.textContent'), /First Aircraft: .*Server says no/);
+});
+
+test('credentials in the form count for the selected aircraft', async () => {
+  await ui.selectProfile({ name: 'No login', rememberAuth: false, login: '', licenseKey: '' });
+  await ui.run("login.value = 'me'; licenseKey.value = 'typed'; 0");
+  await checkAll();
+  const call = ui.called('updates:check').find(({ payload }) => payload.profileId === 'added');
+  assert.equal(call.payload.credentials.licenseKey, 'typed');
+  assert.equal(ui.called('updates:check')[0].payload.credentials, undefined);
+});
+
+// Checks that wait until the test answers them.
+function holdChecks() {
+  const held = {};
+  ui.onCheck = (profile) => new Promise((resolve) => {
+    held.answer = () => resolve(plan(profile));
+  });
+  return held;
+}
+
+test('everything is locked while all are checked, and it can be stopped', async () => {
+  const held = holdChecks();
+  await ui.run('btnCheckAll.focus(); btnCheckAll.click()');
+  await ui.until("btnCheckAll.textContent === 'Stop (1 of 2)'");
+  await ui.until("document.body.dataset.phase === 'checking'");
+  assert.equal((await rail())[0], 'Checking …');
+  assert.equal(await ui.run("[...document.querySelectorAll('#profileList button'), btnCheck, btnNewProfile].every((item) => item.disabled)"), true);
+  await ui.menu('updates:check');
+  const menu = ui.called('menu:update-state').at(-1).payload;
+  assert.deepEqual([menu.checkRunning, menu.checkAllRunning, menu.canCheckAll], [true, true, true]);
+
+  await ui.menu('updates:check-all');
+  assert.equal(await ui.run('btnCheckAll.textContent'), 'Stopping …');
+  held.answer();
+  await ui.until('state.checkAll === null');
+  assert.deepEqual(checked(), ['one']);
+  assert.deepEqual(await rail(), ['Update ready, 477 MB', 'X-Updater', 'iniBuilds, not checked']);
+  assert.equal(await ui.run('document.activeElement.id'), 'btnCheckAll');
+  assert.equal(await ui.run('btnCheckAll.textContent'), 'Check all');
+});
+
+test('nothing is installed before the last aircraft is checked', async () => {
+  const held = holdChecks();
+  await ui.run('btnCheckAll.click()');
+  await ui.until("btnCheckAll.textContent === 'Stop (1 of 2)'");
+  held.answer();
+  await ui.until("btnCheckAll.textContent === 'Stop (2 of 2)' && document.body.dataset.phase === 'plan'");
+  assert.equal(await ui.run('btnInstall.disabled'), true);
+  await ui.menu('updates:install');
+  assert.equal(ui.called('updates:preflight').length, 0);
+
+  await ui.run('btnCheckAll.click()');
+  held.answer();
+  await ui.until('state.checkAll === null');
+  assert.deepEqual((await rail()).slice(0, 2), ['Update ready, 477 MB', 'Update ready, 477 MB']);
+  assert.equal(await ui.run('btnInstall.disabled'), false);
+});
+
+test('the results follow the language', async () => {
+  await checkAll();
+  await ui.run("languageSelect.value = 'de'; languageSelect.dispatchEvent(new Event('change'))");
+  await ui.until("btnNewProfile.textContent === 'Neues Profil'");
+  await ui.until("btnCheckAll.textContent === 'Alle prüfen'");
+  assert.deepEqual((await rail()).slice(1), ['Update bereit, 477 MB', 'iniBuilds, nicht geprüft']);
+});
+
+test('a plan the engine has dropped is not offered', async () => {
+  await checkAll();
+  await pick(1);
+  await ui.run("state.checks.get('one').at -= 26 * 60 * 1000; 0");
+  await pick(0);
+  assert.equal(await phase(), 'idle');
+  assert.equal((await rail())[0], 'Update ready, 477 MB');
+});
+
+test('a reinstall plan does not come back', async () => {
+  await checkAll();
+  await ui.run('btnDropPlan.click(); optFresh.click()');
+  await ui.check();
+  assert.equal((await rail())[0], 'X-Updater');
+  await pick(1);
+  await pick(0);
+  assert.equal(await phase(), 'idle');
+});
+
+test('changed settings and a cancelled installation clear the result', async () => {
+  await checkAll();
+  await ui.run("channel.value = 'beta'; btnSaveProfile.click()");
+  await ui.until("state.profiles[0].channel === 'beta'");
+  assert.equal((await rail())[0], 'X-Updater');
+  await pick(1);
+  await ui.clickInstall();
+  await ui.finishInstall({ cancelled: true });
+  assert.equal((await rail())[1], 'X-Updater');
+});
+
+test('without a profile there is nothing to check', async () => {
+  ui.profiles = [];
+  await ui.reload();
+  assert.equal(await ui.run('btnCheckAll.disabled'), true);
+});
+
 test('modes reach the engine and reset with the profile', async () => {
   await ui.run('optFresh.click()');
   await ui.check();
@@ -541,7 +685,7 @@ app.whenReady().then(async () => {
   const wanted = tests.filter(({ name }) => name.includes(process.argv.slice(2).filter((arg) => !arg.startsWith('-') && !arg.endsWith('.js')).join(' ')));
   let failed = 0;
   for (const { name, run } of wanted) {
-    Object.assign(ui, { calls: [], failures: new Map(), install: null, preflight: { missingSpace: [], xplaneRunning: false }, profiles: PROFILES.map((item) => ({ ...item })) });
+    Object.assign(ui, { calls: [], failures: new Map(), install: null, preflight: { missingSpace: [], xplaneRunning: false }, onCheck: null, profiles: PROFILES.map((item) => ({ ...item })) });
     errors.length = 0;
     try {
       await win.webContents.session.clearStorageData();

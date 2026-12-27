@@ -138,8 +138,8 @@ The line between what this app does and what it does not. It is not tied to a ta
 moves things across it rather than retiring it.
 
 **In:** X-Updater and iniBuilds; any number of profiles, with import and export; the channels
-release, beta and alpha; a normal update, a full reinstall and a check of every file; optional
-packages and an ignore list; pause, resume, cancel; undoing the last installation; a check for
+release, beta and alpha; a normal update, a full reinstall and a check of every file; a check of
+all X-Updater profiles at once; optional packages and an ignore list; pause, resume, cancel; undoing the last installation; a check for
 new AeroSync versions; a diagnostics export; Windows and Linux; English and German.
 
 **Out, for now:** macOS, and signed Windows packages. Both need a paid certificate or account.

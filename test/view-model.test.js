@@ -69,3 +69,13 @@ test('small helpers', () => {
   assert.deepEqual(vm.splitPath('objects/a/b.png'), ['objects/a/', 'b.png']);
   assert.deepEqual(vm.splitPath('b.png'), ['', 'b.png']);
 });
+
+test('which profiles can be checked with all the others', () => {
+  const stored = { provider: 'xupdater', login: 'me', licenseKey: 'key' };
+  const empty = { provider: 'xupdater', login: '', licenseKey: '' };
+  assert.equal(vm.whyUnchecked(stored, {}), '');
+  assert.equal(vm.whyUnchecked({ ...stored, licenseKey: '' }, {}), 'login');
+  assert.equal(vm.whyUnchecked(empty, {}), 'login');
+  assert.equal(vm.whyUnchecked(empty, { login: 'me', licenseKey: 'key' }), '');
+  assert.equal(vm.whyUnchecked({ ...stored, provider: 'inibuilds' }, {}), 'skipped');
+});

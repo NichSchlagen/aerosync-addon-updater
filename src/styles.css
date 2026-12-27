@@ -73,6 +73,7 @@ h2 { font: 800 1.125rem/1.25 Montserrat, sans-serif; letter-spacing: -.01em; }
 .prof strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .prof span { display: block; font-size: .875rem; color: #a9aeb4; transition: color .2s; }
 .prof[aria-current=true] { background: #1c1f23; box-shadow: inset .25rem 0 var(--acc); }
+.prof[data-check=plan] span { color: #fff; font-weight: 600; }
 .prof:not(:disabled):is(:hover, :focus-visible) span { color: #fff; }
 .prof:disabled:not([aria-current=true]) { opacity: .5; }
 .rail :focus-visible { outline-color: #6ea8fe; outline-offset: -2px; }
