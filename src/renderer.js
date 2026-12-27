@@ -805,7 +805,6 @@ function requestSync() {
     isSyncRequested = false;
     syncBand();
     markDoneRows();
-    el.logBox.scrollTop = el.logBox.scrollHeight;
   });
 }
 

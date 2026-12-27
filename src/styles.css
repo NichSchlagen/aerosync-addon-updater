@@ -177,7 +177,9 @@ textarea.in { padding: .625rem .75rem; min-height: 6.5rem; resize: vertical; lin
 [data-tab=log] .dock { display: flex; padding-inline: 2rem; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; }
 .head .acts { margin: 0; }
-.log { flex: 1; overflow: auto; margin-top: 1rem; padding-bottom: 1.25rem; font-variant-numeric: tabular-nums; }
+/* Reversed, so that the browser itself holds the end of the log in view. */
+.log { flex: 1; overflow: auto; display: flex; flex-direction: column-reverse; margin-top: 1rem; padding-bottom: 1.25rem; font-variant-numeric: tabular-nums; }
+.log > div { margin-bottom: auto; }
 .log p { content-visibility: auto; contain-intrinsic-size: auto 1.9rem; display: grid; grid-template-columns: 5.5rem 1fr; padding-bottom: .4375rem; white-space: pre-line; overflow-wrap: anywhere; }
 .log time { color: var(--soft); }
 

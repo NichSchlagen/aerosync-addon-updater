@@ -249,6 +249,17 @@ test('wide windows show the log and two settings columns', async () => {
   assert.equal(await ui.run('logBox.checkVisibility()'), false);
 });
 
+test('the log ends with all of its last line', async () => {
+  await ui.size(1920, 1080);
+  await ui.startInstall();
+  const gap = () => ui.run("logBox.lastElementChild.getBoundingClientRect().bottom - document.querySelector('.log').getBoundingClientRect().bottom");
+  for (const lines of [1, 30, 1, 5]) {
+    await ui.run(`for (let i = 0; i < ${lines}; i++) log('objects/a_long_name_that_needs_several_lines.png '.repeat(i % 5 + 1)); 0`);
+    await ui.run('new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))');
+    assert.ok(await gap() <= 0, `${await gap()} px are cut off after ${lines} more`);
+  }
+});
+
 test('profiles stay locked while a check runs', async () => {
   await ui.run("profileName.value = 'changed'; btnCheck.click()");
   await ui.until("selectedProfileName.textContent === 'changed'");
